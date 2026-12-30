@@ -12,7 +12,7 @@
   <!-- Crisp rounded-square badge with subtle blue gradient border -->
   <rect x="3" y="3" width="58" height="58" rx="15" fill="url(#cardBg)" stroke="url(#railBlue)" stroke-width="4.5" />
   <!-- Optically centered skewed "哐" (pivoted around glyph center so it stays dead-center) -->
-  <g transform="translate(31.5 32.5) skewX(-10)">
+  <g transform="translate(31.5 30) skewX(-10)">
     <text
       x="0"
       y="0"
