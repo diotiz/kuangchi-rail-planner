@@ -36,8 +36,9 @@
 ## 快速使用
 
 ### 方式 A：直接打开网页版（无需安装）
-1. 在线访问：**https://diotiz.github.io/kuangchi-rail-planner/**（支持电脑端与手机端直接打开）。
-2. 本地打开：克隆仓库后直接用浏览器打开 `web/index.html` 即可（100% 离线运行）。
+1. **国内高速直连（推荐）**：**https://kuangdangrail.cn**（支持电脑端与手机端直接打开）。
+2. **GitHub Pages 备用**：**https://diotiz.github.io/kuangchi-rail-planner/**。
+3. **本地离线打开**：克隆仓库后直接用浏览器打开 `web/index.html` 即可（100% 离线运行）。
 
 ### 方式 B：作为 AI Agent Skill 安装
 
