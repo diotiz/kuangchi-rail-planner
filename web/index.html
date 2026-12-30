@@ -1714,14 +1714,16 @@
           </div>
 
           <div class="plan-cards-wrap" id="planCardsWrap">
-            <div id="planCardList" class="plan-card-list"></div>
+            <div id="planCardList" class="plan-card-list">
+              <div class="empty-state" id="dataLoadingHint">正在加载全国数据 0%...</div>
+            </div>
             <div id="planEmpty" class="empty-state hidden">当前条件下未找到可达组合。<br/>可尝试增加最大中转次数，或切换为「全部混搭」。</div>
             <div id="planExtraDirectsWrap" class="extra-directs-wrap hidden"></div>
           </div>
         </div>
 
         <div class="ledger-footer">
-          <span id="dataStats">正在加载全国数据...</span>
+          <span id="dataStats">正在加载全国数据 0%...</span>
           <span>点击任意方案或站点高亮对应轨线</span>
         </div>
       </section>
@@ -1746,12 +1748,12 @@
   <script src="../data/china-map.js"></script>
   <script src="../data/china-stations.js"></script>
   <script src="../data/china-rail-network.js"></script>
-  <script src="../data/china-routes.js"></script>
   <script src="../data/last-query.js"></script>
 
   <script>
+    function bootApp() {
     // =========================================================================
-    // 1. 解析全国全量数据 (3,307 站 · 474 线 · 239,063 直达对)
+    // 1. 解析全国全量数据 (3,299 站 · 479 线 · 239,231 直达对)
     // =========================================================================
     const STATIONS = window.CHINA_STATIONS.map((s, idx) => ({
       idx,
@@ -4273,6 +4275,86 @@
           document.body.classList.remove('mobile-map-collapsed');
           setTimeout(() => map.invalidateSize(), 120);
         }
+      });
+    })();
+    }
+
+    (function loadRoutesWithProgress() {
+      const ROUTES_URL = '../data/china-routes.js';
+      const EXPECTED_BYTES = 15246862;
+      const statsEl = document.getElementById('dataStats');
+      const hintEl = document.getElementById('dataLoadingHint');
+      let lastPct = -1;
+
+      function setProgress(pct) {
+        if (pct === lastPct) return;
+        lastPct = pct;
+        const txt = `正在加载全国数据 ${pct}%...`;
+        if (statsEl) statsEl.textContent = txt;
+        if (hintEl) hintEl.textContent = txt;
+      }
+
+      function loadViaScriptTag() {
+        const s = document.createElement('script');
+        s.src = ROUTES_URL;
+        s.onload = () => {
+          setProgress(100);
+          bootApp();
+        };
+        s.onerror = () => {
+          if (statsEl) statsEl.textContent = '全国数据加载失败，请刷新重试';
+          if (hintEl) hintEl.textContent = '全国数据加载失败，请刷新重试';
+        };
+        document.body.appendChild(s);
+      }
+
+      if (window.CHINA_ROUTES) {
+        setProgress(100);
+        bootApp();
+        return;
+      }
+      if (location.protocol === 'file:' || typeof fetch !== 'function' || typeof ReadableStream === 'undefined') {
+        loadViaScriptTag();
+        return;
+      }
+
+      fetch(ROUTES_URL).then((res) => {
+        if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+        const enc = res.headers.get('content-encoding');
+        const cl = Number(res.headers.get('content-length')) || 0;
+        const total = (!enc && cl > 0) ? cl : EXPECTED_BYTES;
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+
+        function pump() {
+          return reader.read().then(({ done, value }) => {
+            if (done) return;
+            chunks.push(value);
+            received += value.byteLength;
+            setProgress(Math.min(99, Math.floor((received / total) * 100)));
+            return pump();
+          });
+        }
+
+        return pump().then(() => {
+          setProgress(100);
+          const blob = new Blob(chunks, { type: 'application/javascript' });
+          const blobUrl = URL.createObjectURL(blob);
+          const s = document.createElement('script');
+          s.src = blobUrl;
+          s.onload = () => {
+            URL.revokeObjectURL(blobUrl);
+            bootApp();
+          };
+          s.onerror = () => {
+            URL.revokeObjectURL(blobUrl);
+            loadViaScriptTag();
+          };
+          document.body.appendChild(s);
+        });
+      }).catch(() => {
+        loadViaScriptTag();
       });
     })();
   </script>
