@@ -1,0 +1,4280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>哐当哐当 全国铁路行程方案与探索</title>
+  <link rel="stylesheet" href="../data/vendor/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f2f5f9;
+      --white: #ffffff;
+      --map-bg: #e8f0f9;
+      --land: #ffffff;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #475569;
+      --faint: #64748b;
+      --line: #e6ecf4;
+      --blue: #1557d6;
+      --blue-soft: #eef4ff;
+      --teal: #0f766e;
+      --teal-soft: #ecfdf5;
+      --price-red: #e12d39;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --purple: #4f46e5;
+      --purple-soft: #eef2ff;
+      --shadow-sm: 0 2px 10px -2px rgba(15, 23, 42, 0.06);
+      --shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.12);
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      --font-mono: "DIN Alternate", "Segoe UI", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    button, input, select, textarea, .leaflet-container { font-family: var(--font-sans); }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Airy Modern 56px Header */
+    .topbar {
+      height: 56px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      z-index: 1100;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .logo-wordmark {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1px;
+      font-size: 19.5px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      transform: skewX(-6deg);
+    }
+    .logo-p1 { color: var(--ink); }
+    .logo-p2 {
+      background: linear-gradient(135deg, #1557d6 0%, #0284c7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      padding-right: 2px;
+    }
+    .logo-sub {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--blue);
+      border-left: 1.5px solid #cbd5e1;
+      padding-left: 8px;
+      line-height: 1.15;
+    }
+
+    /* Centered Pill Mode Switcher */
+    .nav-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg);
+      padding: 3.5px;
+      border-radius: 999px;
+      gap: 3px;
+      border: 1px solid var(--line);
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 6px 20px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--ink); }
+    .nav-tab.active {
+      background: var(--white);
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .hub-inline {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .origin-pill {
+      border: 1px solid transparent;
+      background: var(--bg);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3.5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .origin-pill:hover { background: var(--blue-soft); color: var(--blue); }
+    .origin-pill.active {
+      background: var(--ink);
+      color: #fff;
+      font-weight: 600;
+    }
+    .origin-reset-btn {
+      border: 1px dashed #cbd5e1;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .origin-reset-btn:hover { border-color: #dc2626; color: #dc2626; }
+    .update-tag {
+      white-space: nowrap;
+      color: var(--muted);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .update-tag::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      display: inline-block;
+    }
+
+    /* 58% Left Map / 42% Right Modern Card Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 58% 42%;
+      min-height: 0;
+    }
+
+    /* Left Map Pane */
+    .map-pane {
+      position: relative;
+      background: var(--map-bg);
+      overflow: hidden;
+      min-width: 0;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      background: var(--map-bg);
+    }
+
+    /* Soft Rounded Leaflet Zoom Control */
+    .leaflet-bar {
+      border: none !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+      box-shadow: var(--shadow) !important;
+    }
+    .leaflet-bar a {
+      width: 34px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+      background: rgba(255, 255, 255, 0.92) !important;
+      backdrop-filter: blur(10px);
+      color: var(--ink-2) !important;
+      border-bottom: 1px solid var(--line) !important;
+      font-weight: 600 !important;
+    }
+    .leaflet-bar a:last-child { border-bottom: none !important; }
+    .leaflet-bar a:hover { background: var(--white) !important; color: var(--blue) !important; }
+
+    /* Single Floating Frosted Focus Pill */
+    .map-top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 900;
+      display: flex;
+      gap: 6px;
+    }
+    .map-btn {
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow);
+      transition: all 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .map-btn:hover {
+      background: var(--white);
+      color: var(--blue);
+      transform: translateY(-1px);
+    }
+    .map-btn:active { transform: translateY(0); }
+    .map-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+      box-shadow: 0 6px 18px -4px rgba(26, 107, 255, 0.45);
+    }
+    .map-btn.active:hover { background: #155ce0; color: #fff; }
+    .map-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    .map-legend-bar {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      z-index: 900;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 999px;
+      padding: 7px 15px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      box-shadow: var(--shadow-sm);
+    }
+    .map-legend-bar strong { color: var(--ink); font-size: 11.5px; font-weight: 700; }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .sw-conv {
+      width: 16px; height: 3px; border-radius: 2px;
+      background: repeating-linear-gradient(90deg, #64748b 0 4px, #ffffff 4px 7px);
+      border: 1px solid #94a3b8; display: inline-block;
+    }
+    .sw-hsr { width: 16px; height: 2.5px; border-radius: 2px; background: #f43f5e; opacity: 0.5; display: inline-block; }
+    .sw-glow-teal { width: 14px; height: 4px; border-radius: 99px; background: var(--teal); box-shadow: 0 0 6px rgba(13,148,136,0.45); display: inline-block; }
+    .sw-glow-blue { width: 14px; height: 4px; border-radius: 99px; background: var(--blue); box-shadow: 0 0 6px rgba(26,107,255,0.45); display: inline-block; }
+    .sw-glow-sel  { width: 14px; height: 4px; border-radius: 99px; background: var(--amber); box-shadow: 0 0 6px rgba(217,119,6,0.55); display: inline-block; }
+
+    /* Glowing SVG Rail Styles */
+    .rail-glow-hsr   { filter: drop-shadow(0 0 4px rgba(26, 107, 255, 0.58)); }
+    .rail-glow-conv  { filter: drop-shadow(0 0 4px rgba(13, 148, 136, 0.65)); }
+    .rail-glow-focus { filter: drop-shadow(0 0 6px rgba(217, 119, 6, 0.85)); }
+
+    .prov-label {
+      display: inline-block; width: max-content;
+      font-size: 11px; font-weight: 500; color: #64748b;
+      text-shadow: 0 0 4px #ffffff, 0 0 4px #ffffff;
+      white-space: nowrap; pointer-events: none; transform: translate(-50%, -50%);
+    }
+    .city-label {
+      display: inline-block; width: max-content;
+      font-size: 11px; font-weight: 500; color: #64748b;
+      text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+      white-space: nowrap; pointer-events: none; transform: translate(-50%, -50%);
+    }
+
+    .origin-marker {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--blue); border: 3px solid #fff;
+      box-shadow: 0 0 0 4px rgba(26, 107, 255, 0.28), 0 3px 10px rgba(0,0,0,0.2);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(26, 107, 255, 0.5), 0 3px 10px rgba(0,0,0,0.2); }
+      70%  { box-shadow: 0 0 0 13px rgba(26, 107, 255, 0), 0 3px 10px rgba(0,0,0,0.2); }
+      100% { box-shadow: 0 0 0 0 rgba(26, 107, 255, 0), 0 3px 10px rgba(0,0,0,0.2); }
+    }
+
+    .station-label-marker {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid var(--blue);
+      border-radius: 999px;
+      padding: 2.5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transform: translate(-50%, -50%);
+    }
+    .station-label-marker.cheap { border-color: var(--teal); }
+    .station-label-marker.selected {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--amber);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28);
+    }
+    .station-label-marker .m-price { font-family: var(--font-mono); color: var(--teal); font-weight: 700; }
+    .station-label-marker.selected .m-price { color: #5eead4; }
+    .station-label-marker .m-time { font-family: var(--font-mono); color: var(--muted); font-weight: 400; font-size: 11px; }
+    .station-label-marker.selected .m-time { color: #cbd5e1; }
+
+    .transfer-pill {
+      display: inline-flex;
+      align-items: center;
+      width: max-content;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--ink);
+      border: 1.5px solid var(--blue);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      transform: translate(-50%, calc(-100% - 9px));
+    }
+    .endpoint-pill {
+      display: inline-flex;
+      align-items: center;
+      width: max-content;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 3.5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.26);
+      transform: translate(-50%, calc(-100% - 12px));
+    }
+    .endpoint-pill.dest {
+      background: var(--teal);
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 14px rgba(13, 148, 136, 0.34);
+    }
+
+    /* Navigation-Style Teardrop Pins & Haloed Labels (Plan Mode) */
+    .nav-pin-wrap {
+      position: relative;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+    .nav-pin-svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      overflow: visible;
+    }
+    .nav-pin-svg .pin-head {
+      filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.28));
+    }
+    .nav-pin-svg text {
+      font-family: var(--font-sans);
+      font-weight: 700;
+    }
+
+    .nav-label {
+      position: absolute;
+      top: -2px;
+      white-space: nowrap;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      paint-order: stroke fill;
+      -webkit-text-stroke: 3.5px #ffffff;
+      text-shadow:
+        0 0 3px #ffffff,
+        0 1px 4px rgba(255, 255, 255, 0.95);
+    }
+    .nav-label.right { left: 16px; transform: translateY(-50%); text-align: left; }
+    .nav-label.left  { right: 16px; transform: translateY(-50%); text-align: right; }
+    .nav-label.mid   { font-size: 12px; font-weight: 600; color: #1e293b; -webkit-text-stroke: 3px #ffffff; }
+    .nav-label .nav-price {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f766e;
+      margin-left: 4px;
+    }
+    .nav-arrow {
+      width: 12px;
+      height: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* Floating Detail Drawer (Desktop: Map top-right; Mobile: Bottom Sheet) */
+    .drawer-backdrop {
+      display: none;
+    }
+    .detail-drawer {
+      position: fixed;
+      top: 72px;
+      right: calc(42% + 16px);
+      width: 332px;
+      max-height: calc(100vh - 132px);
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      border-radius: 16px;
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.2);
+      z-index: 1500;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(24px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+    }
+    .detail-drawer.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+    .drawer-header {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      background: var(--white);
+    }
+    .drawer-route { font-size: 15.5px; font-weight: 800; color: var(--ink); }
+    .drawer-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .close-btn {
+      border: none; background: var(--bg); color: var(--muted);
+      width: 28px; height: 28px; border-radius: 999px; cursor: pointer;
+      font-size: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: all 0.14s;
+    }
+    .close-btn:hover { color: var(--ink); background: #e2e8f0; }
+    .drawer-body {
+      overflow-y: auto;
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .source-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .source-tag { font-weight: 700; }
+    .source-tag.live { color: var(--teal); }
+    .source-tag.est  { color: var(--blue); }
+    .fare-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .fare-card.matched { border-color: #bfdbfe; background: #f8fbff; }
+    .fare-card.unmatched { opacity: 0.65; background: var(--bg); }
+    .fare-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 7px; gap: 6px;
+    }
+    .train-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .train-badge.conv { background: var(--teal-soft); color: var(--teal); }
+    .train-badge.emu  { background: #ecfeff; color: #0e7490; }
+    .train-badge.hsr  { background: var(--blue-soft); color: var(--blue); }
+    .fare-duration { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; }
+    .fare-seats { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seat-chip { font-size: 12px; background: var(--bg); padding: 4px 9px; border-radius: 8px; }
+    .seat-chip strong { font-family: var(--font-mono); color: var(--teal); margin-left: 4px; }
+    .fare-status { font-size: 11px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+    .tiers-box {
+      font-size: 11px; color: var(--muted);
+      background: var(--bg); border: 1px dashed #cbd5e1;
+      border-radius: 10px; padding: 8px 10px; line-height: 1.5;
+    }
+    .switch-origin-btn {
+      width: 100%; border: none; background: var(--ink); color: #fff;
+      font-size: 12.5px; font-weight: 700; padding: 9px 12px; border-radius: 10px;
+      cursor: pointer; transition: background 0.14s;
+    }
+    .switch-origin-btn:hover { background: var(--blue); }
+    .goto-plan-btn {
+      width: 100%; border: none; background: var(--blue-soft); color: var(--blue);
+      font-size: 12.5px; font-weight: 700; padding: 9px 12px; border-radius: 10px;
+      cursor: pointer; transition: all 0.14s;
+    }
+    .goto-plan-btn:hover { background: var(--blue); color: #fff; }
+    .tp-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .tp-tab {
+      border: 1px solid #e0e7ff;
+      background: #fff;
+      color: var(--muted);
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .tp-tab:hover { border-color: var(--purple); color: var(--purple); }
+    .tp-tab.active {
+      background: var(--purple);
+      border-color: var(--purple);
+      color: #fff;
+    }
+    .unmatched-details {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 7px 10px;
+    }
+    .unmatched-details summary {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .unmatched-details summary:hover { color: var(--ink); }
+    .unmatched-details-body {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* Right Modern Soft-Canvas Pane */
+    .ledger-pane {
+      background: var(--bg);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px 10px;
+      gap: 10px;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+      min-height: 0;
+    }
+    .hidden { display: none !important; }
+
+    /* Elevated White Search & Filter Card */
+    .query-strip {
+      padding: 13px 15px;
+      background: var(--white);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .od-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-box-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .input-shell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1.5px solid transparent;
+      border-radius: 10px;
+      padding: 0 11px;
+      transition: all 0.15s;
+    }
+    .input-shell:focus-within {
+      background: var(--white);
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(26, 107, 255, 0.12);
+    }
+    .tag-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+      background: var(--blue-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .tag-lbl.dest { color: var(--teal); background: var(--teal-soft); }
+    .input-shell input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      padding: 8.5px 0;
+    }
+    .input-shell input[type="text"]::placeholder { font-weight: 400; color: var(--faint); font-size: 12px; }
+    .clear-btn {
+      border: none; background: transparent; color: var(--faint);
+      font-size: 16px; cursor: pointer; padding: 2px 3px; line-height: 1;
+    }
+    .clear-btn:hover { color: var(--ink); }
+
+    .swap-btn {
+      width: 34px; height: 34px;
+      border: none; background: var(--blue-soft); color: var(--blue);
+      border-radius: 50%; font-size: 14px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: all 0.16s;
+    }
+    .swap-btn:hover { background: var(--blue); color: #fff; transform: rotate(180deg); }
+
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0; right: 0;
+      min-width: 286px;
+      max-height: 290px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.18);
+      z-index: 1200;
+      display: none;
+      padding: 4px;
+    }
+    #planToDropdown { left: auto; right: 0; }
+    .search-dropdown.open { display: block; }
+    .search-item {
+      padding: 8px 11px;
+      border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      cursor: pointer; font-size: 13px;
+      font-family: var(--font-sans);
+      transition: background 0.1s;
+    }
+    .search-item:hover { background: var(--blue-soft); }
+    .search-item-main { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; }
+    .search-item-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; white-space: nowrap; flex-shrink: 0; }
+    .search-item-cnt { font-size: 11.5px; color: var(--blue); font-weight: 500; font-family: var(--font-mono); white-space: nowrap; flex-shrink: 0; }
+    .city-badge-dd {
+      font-size: 11px; font-weight: 600;
+      color: var(--purple); background: var(--purple-soft);
+      padding: 1px 6px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+
+    /* Pill Filter Rules Grid */
+    .rules-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+    .rule-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .rule-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 500;
+      color: var(--ink-2);
+      cursor: pointer;
+      margin-right: 2px;
+      user-select: none;
+    }
+    .rule-toggle input { accent-color: var(--blue); cursor: pointer; }
+    .rbtn {
+      border: 1px solid transparent;
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.13s;
+    }
+    .rbtn:hover { color: var(--ink); background: #e6ecf4; }
+    .rbtn.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+    .rbtn.price.active { background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+    .rinput {
+      width: 54px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3.5px 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: center;
+      color: var(--ink);
+      background: var(--bg);
+      outline: none;
+    }
+    .rinput:focus { border-color: var(--blue); background: #fff; }
+    .rinput.price:focus { border-color: var(--teal); background: #fff; }
+    .rinput:disabled { opacity: 0.4; cursor: not-allowed; }
+    .runit { font-size: 11.5px; color: var(--muted); }
+
+    .subtools-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 4.5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.13s;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--ink);
+      color: #fff;
+      font-weight: 600;
+    }
+    .sort-select {
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink-2);
+      outline: none;
+      cursor: pointer;
+    }
+    .dest-filter-input {
+      flex: 1;
+      min-width: 130px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+      background: var(--bg);
+      color: var(--ink);
+      outline: none;
+    }
+    .dest-filter-input:focus { border-color: var(--blue); background: #fff; }
+    .dest-filter-input::placeholder { color: var(--muted); opacity: 1; }
+
+    /* Unified 3-Column Lightweight KPI Summary Bar */
+    .metrics-band {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .metric-cell {
+      padding: 10px 14px;
+      border-right: 1px solid var(--line);
+    }
+    .metric-cell:last-child { border-right: none; }
+    .metric-label { font-size: 11.5px; font-weight: 400; color: var(--muted); margin-bottom: 2px; }
+    .metric-val { font-family: var(--font-mono); font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+    .metric-val.accent { color: var(--teal); }
+    .metric-val.price-accent { color: var(--price-red); }
+    .yen-sym { font-size: 0.78em; font-weight: 600; margin-right: 1px; }
+
+    /* Elevated Rounded Results Card */
+    .table-wrap {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+      background: var(--white);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    table.ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.ledger-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    table.ledger-table thead th:first-child { padding-left: 16px; }
+    table.ledger-table thead th:last-child { padding-right: 16px; text-align: right; }
+
+    table.ledger-table tbody tr {
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    table.ledger-table tbody tr:last-child { border-bottom: none; }
+    table.ledger-table tbody tr:hover { background: #f8fafd; }
+    table.ledger-table tbody tr.selected {
+      background: var(--blue-soft);
+      box-shadow: inset 3px 0 0 var(--blue);
+    }
+    table.ledger-table tbody td { padding: 11.5px 12px; vertical-align: middle; }
+    table.ledger-table tbody td:first-child { padding-left: 16px; }
+    table.ledger-table tbody td:last-child { padding-right: 16px; text-align: right; }
+
+    .st-main {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .st-sub { font-size: 11.5px; font-weight: 400; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .live-badge {
+      font-size: 11px; font-weight: 500;
+      color: var(--teal); background: var(--teal-soft);
+      padding: 1px 6px; border-radius: 999px;
+    }
+
+    .price-cell {
+      font-family: var(--font-mono);
+      font-size: 17.5px;
+      font-weight: 700;
+      color: var(--teal);
+      white-space: nowrap;
+    }
+    .price-cell.hsr-only { color: var(--blue); }
+    .bar-track {
+      width: 64px;
+      height: 4px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-fill { height: 100%; background: var(--teal); border-radius: 99px; }
+    .bar-fill.blue { background: var(--blue); }
+
+    .time-cell {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+    .time-sub { font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; white-space: nowrap; }
+
+    .pills-cell {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .mode-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      font-weight: 500;
+      padding: 2.5px 7px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .mode-pill.conv { color: var(--teal); background: var(--teal-soft); }
+    .mode-pill.emu  { color: #0e7490; background: #ecfeff; }
+    .mode-pill.hsr  { color: var(--blue); background: var(--blue-soft); }
+    .mode-pill.best { color: var(--teal); background: var(--teal-soft); font-weight: 600; }
+    .mode-pill.transfer { color: var(--purple); background: var(--purple-soft); font-weight: 500; }
+
+    .plan-leg-line {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--ink-2);
+      margin-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      line-height: 1.5;
+    }
+    .city-hop-tag {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--purple);
+      background: var(--purple-soft);
+      padding: 1.5px 6px;
+      border-radius: 999px;
+    }
+
+    .load-more-wrap { padding: 10px 16px 14px; }
+    .load-more-btn {
+      width: 100%;
+      padding: 9px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--blue);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .load-more-btn:hover { background: var(--blue-soft); border-color: var(--blue); }
+
+    .extra-directs-wrap {
+      margin-top: 10px;
+      padding: 10px 12px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px dashed #cbd5e1;
+    }
+    .extra-directs-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--blue);
+      padding: 4px 4px;
+      user-select: none;
+    }
+    .extra-directs-details summary:hover { text-decoration: underline; }
+    .extra-directs-details[open] summary { margin-bottom: 10px; }
+
+    /* Zhixing-Inspired Independent Ticket Cards (Plan Mode) */
+    .plan-cards-wrap {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+      padding: 2px 2px 8px;
+    }
+    .plan-card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .plan-card {
+      background: var(--white);
+      border: 1.5px solid transparent;
+      border-radius: 14px;
+      padding: 14px 16px 12px;
+      box-shadow: 0 2px 10px -3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
+    }
+    .plan-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.1);
+    }
+    .plan-card.selected {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(21, 87, 214, 0.12), 0 8px 20px -8px rgba(21, 87, 214, 0.2);
+    }
+    .pcard-hero {
+      display: grid;
+      grid-template-columns: minmax(80px, 96px) 1fr minmax(80px, 96px) minmax(88px, auto);
+      align-items: center;
+      gap: 10px;
+    }
+    .pcard-endpoint {
+      min-width: 0;
+    }
+    .pcard-endpoint.dest {
+      text-align: left;
+    }
+    .pcard-station {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pcard-city {
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pcard-spine {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 106px;
+      padding: 0 2px;
+    }
+    .pcard-duration {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+    .pcard-track {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 20px;
+    }
+    .pcard-track::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 5px;
+      top: 50%;
+      height: 1.5px;
+      background: #cbd5e1;
+      transform: translateY(-50%);
+    }
+    .pcard-track::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: 50%;
+      width: 0;
+      height: 0;
+      border-left: 6px solid #cbd5e1;
+      border-top: 3.5px solid transparent;
+      border-bottom: 3.5px solid transparent;
+      transform: translateY(-50%);
+    }
+    .pcard-via-pill {
+      position: relative;
+      z-index: 1;
+      background: var(--white);
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 1.5px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-2);
+      white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.35;
+    }
+    .pcard-via-pill.hop {
+      border-color: #c4b5fd;
+      background: #faf5ff;
+      color: var(--purple);
+    }
+    .pcard-meta-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .pcard-meta-sub .hop-dot {
+      color: var(--purple);
+      font-family: var(--font-sans);
+      margin-left: 4px;
+    }
+    .pcard-price-col {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .pcard-price {
+      font-family: var(--font-mono);
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--price-red);
+      line-height: 1.15;
+    }
+    .pcard-price .pcard-yen {
+      font-size: 0.78em;
+      font-weight: 600;
+      margin-right: 1px;
+      color: var(--price-red);
+    }
+    .pcard-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 3px;
+      color: var(--muted);
+    }
+    .pcard-tag.best {
+      color: var(--teal);
+      font-weight: 600;
+    }
+    .pcard-tag.save {
+      color: var(--teal);
+    }
+    .pcard-tag.fast {
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    /* Bottom Leg Rows (Zhixing 1程 / 2程 style) */
+    .pcard-legs {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pcard-leg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-2);
+    }
+    .pcard-leg-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .pcard-leg-idx {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 1px 6px;
+      border-radius: 5px;
+      min-width: 30px;
+      text-align: center;
+    }
+    .pcard-leg-type {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .pcard-leg-type.conv { color: var(--teal); background: var(--teal-soft); }
+    .pcard-leg-type.emu  { color: #0e7490; background: #ecfeff; }
+    .pcard-leg-type.hsr  { color: var(--blue); background: var(--blue-soft); }
+    .pcard-leg-route {
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pcard-leg-route .arr {
+      color: #94a3b8;
+      margin: 0 3px;
+    }
+    .pcard-leg-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .pcard-leg-time {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .pcard-leg-fare {
+      color: var(--ink);
+      font-weight: 600;
+      min-width: 54px;
+      text-align: right;
+    }
+    .pcard-hop-strip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--purple);
+      background: var(--purple-soft);
+      padding: 2.5px 8px;
+      border-radius: 6px;
+      width: fit-content;
+      margin-left: 36px;
+    }
+    .pcard-expand-btn {
+      align-self: flex-start;
+      margin-left: 36px;
+      border: 1px dashed #cbd5e1;
+      background: var(--bg);
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.13s;
+    }
+    .pcard-expand-btn:hover {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .ledger-footer {
+      padding: 2px 4px 0;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .mobile-map-pullbar { display: none; }
+
+    @media (max-width: 900px) {
+      html, body { overflow-x: hidden; overflow-y: auto; height: auto; }
+      .shell { height: auto; min-height: 100vh; }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 1100;
+        grid-template-columns: auto 1fr;
+        padding: 0 14px;
+        height: 52px;
+      }
+      .topbar .nav-tabs { justify-self: end; width: fit-content; }
+      .topbar-right { display: none; }
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        min-height: calc(100vh - 52px);
+      }
+      .map-pane {
+        height: 42vh;
+        min-height: 290px;
+        flex-shrink: 0;
+        overflow: hidden;
+        transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    min-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 0.22s ease;
+      }
+      body.mode-reach .map-pane {
+        height: 58vh;
+        min-height: 400px;
+      }
+      body.mobile-map-collapsed .map-pane {
+        height: 0 !important;
+        min-height: 0 !important;
+        opacity: 0;
+        pointer-events: none;
+      }
+      body.mobile-map-collapsed .mobile-map-pullbar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 0;
+        opacity: 0;
+        background: #eaf0f8;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+        border-bottom: 0 solid var(--line);
+        user-select: none;
+        overflow: hidden;
+        transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background 0.15s, color 0.15s;
+      }
+      body.mobile-map-collapsed .mobile-map-pullbar.pulling {
+        border-bottom-width: 1px;
+      }
+      body.mobile-map-collapsed .mobile-map-pullbar.ready {
+        background: var(--blue-soft);
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .ledger-pane { border-left: none; border-top: 1px solid var(--line); padding: 10px 10px 12px; }
+      body.mobile-map-collapsed .ledger-pane { border-top: none; }
+      .map-legend-bar { display: none; }
+      .input-shell input[type="text"], .rinput, .dest-filter-input, .sort-select { font-size: 16px; }
+      .drawer-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.36);
+        z-index: 1490;
+        opacity: 0;
+        pointer-events: none;
+        touch-action: none;
+        transition: opacity 0.22s ease;
+      }
+      .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+      html:has(body.mobile-drawer-open),
+      body.mobile-drawer-open {
+        overflow: hidden !important;
+        overscroll-behavior: none;
+      }
+      .detail-drawer .drawer-body {
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+      .detail-drawer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        width: 100%;
+        max-height: 74vh;
+        border-radius: 18px 18px 0 0;
+        border: none;
+        box-shadow: 0 -12px 36px -6px rgba(15, 23, 42, 0.22);
+        transform: translateY(100%);
+        opacity: 1;
+        transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .detail-drawer.open { transform: translateY(0); }
+      .detail-drawer .drawer-header {
+        position: relative;
+        padding-top: 22px;
+      }
+      .detail-drawer .drawer-header::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 36px;
+        height: 4px;
+        border-radius: 99px;
+        background: #cbd5e1;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar { padding: 0 12px; gap: 8px; }
+      .logo-wordmark { font-size: 17px; }
+      .logo-sub { font-size: 9px; padding-left: 6px; }
+      .nav-tab { padding: 5px 14px; font-size: 12.5px; }
+
+      .query-strip { padding: 11px 12px; gap: 9px; }
+      #planPanel .od-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 7px 8px;
+        align-items: center;
+      }
+      #planPanel .od-row > .search-box-wrap:first-of-type { grid-column: 1; grid-row: 1; }
+      #planPanel .od-row > .search-box-wrap:last-of-type  { grid-column: 1; grid-row: 2; }
+      #planPanel .od-row > .swap-btn { grid-column: 2; grid-row: 1 / span 2; }
+      .search-dropdown, #planToDropdown { left: 0; right: 0; min-width: 0; }
+
+      .plan-card { padding: 12px 12px 10px; }
+      .pcard-hero {
+        grid-template-columns: minmax(56px, auto) 1fr minmax(56px, auto) auto;
+        gap: 6px;
+      }
+      .pcard-station { font-size: 14.5px; }
+      .pcard-city { font-size: 11px; }
+      .pcard-spine { min-width: 72px; gap: 2px; }
+      .pcard-duration { font-size: 11.5px; }
+      .pcard-via-pill { padding: 1px 6px; font-size: 10.5px; }
+      .pcard-meta-sub { font-size: 10.5px; }
+      .pcard-price { font-size: 18px; }
+      .pcard-tag { font-size: 10.5px; }
+      .pcard-leg-row { font-size: 11.5px; gap: 6px; }
+      .pcard-leg-right { gap: 6px; font-size: 11.5px; }
+      .pcard-leg-time { font-size: 11px; }
+      .pcard-leg-fare { min-width: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top 56px Airy Modern Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo">
+          <span class="logo-wordmark"><span class="logo-p1">哐当</span><span class="logo-p2">哐当</span></span>
+          <span class="logo-sub">RAIL<br/>MAP</span>
+        </div>
+      </div>
+      <div class="nav-tabs" id="modeTabs">
+        <button class="nav-tab active" data-mode="plan">行程方案</button>
+        <button class="nav-tab" data-mode="reach">探索</button>
+      </div>
+      <div class="topbar-right">
+        <span class="update-tag">2026年12月 票价库</span>
+      </div>
+    </header>
+
+    <!-- 58% Left Map / 42% Right Modern Card Workspace -->
+    <main class="workspace">
+      <!-- Left Map Stage -->
+      <section class="map-pane">
+        <div id="map"></div>
+
+        <div class="map-top-bar">
+          <button class="map-btn active" id="btnFocusView">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            <span id="btnFocusLabel">聚焦行程</span>
+          </button>
+        </div>
+
+        <div class="map-legend-bar">
+          <strong>图例</strong>
+          <span class="leg-item"><i class="sw-conv"></i>普速/综合</span>
+          <span class="leg-item"><i class="sw-hsr"></i>高速/城际</span>
+          <span class="leg-item"><i class="sw-glow-teal"></i>可达普速/动集</span>
+          <span class="leg-item"><i class="sw-glow-blue"></i>可达高铁</span>
+          <span class="leg-item"><i class="sw-glow-sel"></i>选中区间</span>
+        </div>
+      </section>
+
+      <!-- Mobile-only Pull-Down Bar (visible when map is collapsed) -->
+      <div class="mobile-map-pullbar" id="mobileMapPullbar" role="button" tabindex="0">
+        <span id="mobileMapPullText">↓ 用力下拉展开地图</span>
+      </div>
+
+      <!-- Right Wide Ledger Pane -->
+      <section class="ledger-pane">
+        <!-- MODE 1 (Right 2nd Tab): Explore / Reachability -->
+        <div class="panel-section hidden" id="reachPanel">
+          <div class="query-strip">
+            <div class="od-row">
+              <div class="search-box-wrap">
+                <div class="input-shell">
+                  <span class="tag-lbl">出发</span>
+                  <input type="text" id="originSearch" autocomplete="off" placeholder="搜全国 3,307 站或城市（如：上海全市、成都东、西安北）" />
+                  <button class="clear-btn" id="clearOriginSearch" title="清空">×</button>
+                </div>
+                <div class="search-dropdown" id="searchDropdown"></div>
+              </div>
+            </div>
+
+            <div class="hub-inline" id="originPills"></div>
+
+            <div class="rules-grid">
+              <div class="rule-group" id="timeChips">
+                <label class="rule-toggle">
+                  <input type="checkbox" id="enableTime" checked />
+                  <span>耗时</span>
+                </label>
+                <button class="rbtn" data-val="60">1h</button>
+                <button class="rbtn active" data-val="120">2h</button>
+                <button class="rbtn" data-val="180">3h</button>
+                <input type="number" id="timeCustomInput" class="rinput" min="0.1" step="0.5" value="2" />
+                <span class="runit">小时</span>
+              </div>
+
+              <div class="rule-group" id="priceChips">
+                <label class="rule-toggle">
+                  <input type="checkbox" id="enablePrice" checked />
+                  <span>票价</span>
+                </label>
+                <button class="rbtn price" data-val="30">30</button>
+                <button class="rbtn price active" data-val="60">60</button>
+                <button class="rbtn price" data-val="100">100</button>
+                <input type="number" id="priceCustomInput" class="rinput price" min="1" step="1" value="60" />
+                <span class="runit">元</span>
+              </div>
+            </div>
+
+            <div class="rules-grid">
+              <div class="rule-group" id="reachTransferChips">
+                <span style="font-weight:700; margin-right:3px;">最大中转</span>
+                <button class="rbtn active" data-val="0">仅直达</button>
+                <button class="rbtn" data-val="1">1次</button>
+                <button class="rbtn" data-val="2">2次</button>
+                <button class="rbtn" data-val="3">3次</button>
+                <input type="number" id="reachTransferInput" class="rinput" min="0" max="10" step="1" value="0" />
+                <span class="runit">次</span>
+              </div>
+
+              <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:5px; color:var(--ink); cursor:pointer;" title="允许在中转城市内更换车站，不含市内交通费">
+                <input type="checkbox" id="reachAllowCityHop" style="accent-color:var(--blue);" />
+                <span>允许中转地同城换站</span>
+              </label>
+            </div>
+
+            <div class="subtools-row">
+              <div class="segmented" id="typeSeg">
+                <button class="seg-btn active" data-type="all">全部</button>
+                <button class="seg-btn" data-type="hsr">高铁</button>
+                <button class="seg-btn" data-type="emu">动集</button>
+                <button class="seg-btn" data-type="conv">普速</button>
+              </div>
+              <select class="sort-select" id="sortSelect">
+                <option value="price">按最低价</option>
+                <option value="time">按最快</option>
+                <option value="km">按里程</option>
+              </select>
+              <input type="text" id="destFilterInput" class="dest-filter-input" placeholder="筛选当前可达（站名/城市/省）..." />
+            </div>
+          </div>
+
+          <div class="metrics-band">
+            <div class="metric-cell">
+              <div class="metric-label">可达站点数</div>
+              <div class="metric-val"><span id="matchCount">0</span> 站</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">覆盖城市</div>
+              <div class="metric-val"><span id="cityCount">0</span> 城</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label" id="filterSummary">≤2小时 ≤¥60</div>
+              <div class="metric-val accent" id="minReachPrice">-</div>
+            </div>
+          </div>
+
+          <div class="table-wrap" id="reachTableWrap">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>目的地 / 发车站</th>
+                  <th>最低价</th>
+                  <th>最快耗时</th>
+                  <th>车类明细</th>
+                </tr>
+              </thead>
+              <tbody id="reachTbody"></tbody>
+            </table>
+            <div id="reachEmpty" class="empty-state hidden">当前条件下暂无可达直达站点。<br/>可尝试放宽耗时/票价上限，或切换其他出发地。</div>
+            <div id="reachLoadMoreWrap" class="load-more-wrap hidden">
+              <button class="load-more-btn" id="loadMoreBtn">加载更多</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 2 (Left 1st Tab, Default): Trip Plans -->
+        <div class="panel-section" id="planPanel">
+          <div class="query-strip">
+            <div class="od-row">
+              <div class="search-box-wrap">
+                <div class="input-shell">
+                  <span class="tag-lbl">出发</span>
+                  <input type="text" id="planFromInput" autocomplete="off" placeholder="搜车站或城市（如：上海全市）" />
+                  <button class="clear-btn" id="clearPlanFrom" title="清空">×</button>
+                </div>
+                <div class="search-dropdown" id="planFromDropdown"></div>
+              </div>
+              <button class="swap-btn" id="btnSwapPlan" title="互换出发地与目的地">⇄</button>
+              <div class="search-box-wrap">
+                <div class="input-shell">
+                  <span class="tag-lbl dest">到达</span>
+                  <input type="text" id="planToInput" autocomplete="off" placeholder="搜车站或城市（如：昆明全市）" />
+                  <button class="clear-btn" id="clearPlanTo" title="清空">×</button>
+                </div>
+                <div class="search-dropdown" id="planToDropdown"></div>
+              </div>
+            </div>
+
+            <div class="rules-grid">
+              <div class="rule-group" id="planTransferChips">
+                <span style="font-weight:700; margin-right:3px;">最大中转</span>
+                <button class="rbtn" data-val="0">仅直达</button>
+                <button class="rbtn" data-val="1">1次</button>
+                <button class="rbtn active" data-val="2">2次</button>
+                <button class="rbtn" data-val="3">3次</button>
+                <input type="number" id="planTransferInput" class="rinput" min="0" max="10" step="1" value="2" />
+                <span class="runit">次</span>
+              </div>
+
+              <label style="font-size:11.5px; display:inline-flex; align-items:center; gap:5px; color:var(--ink); cursor:pointer;" title="允许在中转城市内更换车站，不含市内交通费">
+                <input type="checkbox" id="planAllowCityHop" style="accent-color:var(--blue);" />
+                <span>允许中转地同城换站</span>
+              </label>
+            </div>
+
+            <div class="subtools-row" style="justify-content:space-between;">
+              <div class="segmented" id="planTypeSeg">
+                <button class="seg-btn active" data-type="all">全部混搭</button>
+                <button class="seg-btn" data-type="conv">仅普速</button>
+                <button class="seg-btn" data-type="emu">仅动集</button>
+                <button class="seg-btn" data-type="hsr">仅高铁</button>
+              </div>
+              <span id="planComputeTime" style="font-family:var(--font-mono); font-size:11px; color:var(--muted);"></span>
+            </div>
+          </div>
+
+          <div class="metrics-band">
+            <div class="metric-cell">
+              <div class="metric-label">找到方案</div>
+              <div class="metric-val" id="planKpiCount">0 个</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">直达最低</div>
+              <div class="metric-val" id="planKpiDirect">-</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">全网最低拼票</div>
+              <div class="metric-val accent" id="planKpiBest">-</div>
+            </div>
+          </div>
+
+          <div class="plan-cards-wrap" id="planCardsWrap">
+            <div id="planCardList" class="plan-card-list"></div>
+            <div id="planEmpty" class="empty-state hidden">当前条件下未找到可达组合。<br/>可尝试增加最大中转次数，或切换为「全部混搭」。</div>
+            <div id="planExtraDirectsWrap" class="extra-directs-wrap hidden"></div>
+          </div>
+        </div>
+
+        <div class="ledger-footer">
+          <span id="dataStats">正在加载全国数据...</span>
+          <span>点击任意方案或站点高亮对应轨线</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Detail Drawer + Mobile Backdrop (Desktop: map top-right; Mobile: Bottom Sheet) -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <section class="detail-drawer" id="detailDrawer">
+      <div class="drawer-header">
+        <div>
+          <div class="drawer-route" id="drawerTitle">上海 → 苏州</div>
+          <div class="drawer-sub" id="drawerSub">江苏 苏州</div>
+        </div>
+        <button class="close-btn" id="closeDrawer" title="关闭">×</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </section>
+  </div>
+
+  <!-- 100% 本地离线库与全国全量铁路数据 -->
+  <script src="../data/vendor/leaflet.js"></script>
+  <script src="../data/china-map.js"></script>
+  <script src="../data/china-stations.js"></script>
+  <script src="../data/china-rail-network.js"></script>
+  <script src="../data/china-routes.js"></script>
+  <script src="../data/last-query.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. 解析全国全量数据 (3,307 站 · 474 线 · 239,063 直达对)
+    // =========================================================================
+    const STATIONS = window.CHINA_STATIONS.map((s, idx) => ({
+      idx,
+      code: s[0],
+      name: s[1],
+      pinyin: (s[2] || '').toLowerCase(),
+      city: s[3] || s[1],
+      prov: s[4] || '',
+      lat: s[5],
+      lng: s[6],
+      outTotal: s[7],
+      outHsr: s[8],
+      outConv: s[9]
+    }));
+
+    const CODE_TO_IDX = new Map();
+    const CITY_GROUPS = new Map();
+    STATIONS.forEach(s => {
+      CODE_TO_IDX.set(s.code, s.idx);
+      const cityKey = s.city || s.name;
+      if (!CITY_GROUPS.has(cityKey)) {
+        CITY_GROUPS.set(cityKey, { city: cityKey, prov: s.prov, indices: [], totalOut: 0 });
+      }
+      const g = CITY_GROUPS.get(cityKey);
+      g.indices.push(s.idx);
+      g.totalOut += s.outTotal;
+      if (!g.prov && s.prov) g.prov = s.prov;
+    });
+    const CITY_LIST = Array.from(CITY_GROUPS.values()).sort((a, b) => b.totalOut - a.totalOut);
+
+    const RAIL_LINES = window.CHINA_RAIL_NET.lines;
+    const RAIL_ADJ = window.CHINA_RAIL_NET.adj;
+    const ROUTES_BY_FROM = window.CHINA_ROUTES;
+
+    let totalPairs = 0;
+    for (let i = 0; i < ROUTES_BY_FROM.length; i++) totalPairs += ROUTES_BY_FROM[i].length;
+    document.getElementById('dataStats').textContent =
+      `全国 ${STATIONS.length.toLocaleString()} 站  ${RAIL_LINES.length} 线  ${(totalPairs / 10000).toFixed(1)} 万直达`;
+
+    // =========================================================================
+    // 2. 初始化地图（瑞士精密底图 + Canvas 高性能线网渲染）
+    // =========================================================================
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+    const svgRenderer = L.svg({ padding: 0.5 });
+
+    const map = L.map('map', {
+      center: [31.25, 121.0],
+      zoom: 7,
+      minZoom: 4,
+      maxZoom: 12,
+      zoomControl: false,
+      attributionControl: false
+    });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    L.geoJSON(window.CHINA_PROVINCES, {
+      renderer: canvasRenderer,
+      style: feature => {
+        const isNineDash = feature.properties && feature.properties.adcode === '100000_JD';
+        if (isNineDash) return { color: '#94a3b8', weight: 1.4, dashArray: '5, 4', fill: false };
+        return { fillColor: '#ffffff', fillOpacity: 1, color: '#dce5f0', weight: 1.0 };
+      },
+      interactive: false
+    }).addTo(map);
+
+    const provLabelGroup = L.layerGroup().addTo(map);
+    (window.CHINA_PROVINCES.features || []).forEach(f => {
+      const p = f.properties || {};
+      if (!p.center || !p.name || p.adcode === '100000_JD') return;
+      const shortName = p.name
+        .replace(/维吾尔自治区|壮族自治区|回族自治区|自治区|特别行政区|省|市/g, '')
+        .replace('黑龙江', '黑龙江');
+      L.marker([p.center[1], p.center[0]], {
+        icon: L.divIcon({ className: '', html: `<div class="prov-label">${shortName}</div>`, iconSize: [0, 0] }),
+        interactive: false
+      }).addTo(provLabelGroup);
+    });
+
+    // National unified prefecture-level city centroids (no sub-city districts, no YRD special-casing, no Taiwan city split)
+    const NATIONAL_CITY_POINTS = [];
+    CITY_LIST.forEach(g => {
+      if (!g.city || g.prov === '台湾') return;
+      // Pick primary hub station in the city as accurate urban center
+      let bestSt = STATIONS[g.indices[0]];
+      for (let i = 1; i < g.indices.length; i++) {
+        const s = STATIONS[g.indices[i]];
+        if (s.outTotal > bestSt.outTotal) bestSt = s;
+      }
+      NATIONAL_CITY_POINTS.push({
+        city: g.city,
+        lat: bestSt.lat,
+        lng: bestSt.lng,
+        weight: g.totalOut
+      });
+    });
+
+    const nationalCityLabelGroup = L.layerGroup().addTo(map);
+
+    function renderNationalCityLabels() {
+      nationalCityLabelGroup.clearLayers();
+      const z = map.getZoom();
+      if (z <= 5) return; // Nationwide overview: provinces only
+      const bounds = map.getBounds().pad(0.05);
+      const minWeight = z === 6 ? 320 : 0; // Zoom 6: major hub cities; Zoom >= 7: all prefecture cities in view
+      const maxLabels = z === 6 ? 24 : 45;
+      const placed = [];
+      let shown = 0;
+
+      for (let i = 0; i < NATIONAL_CITY_POINTS.length && shown < maxLabels; i++) {
+        const c = NATIONAL_CITY_POINTS[i];
+        if (c.weight < minWeight) break; // sorted by totalOut desc
+        if (!bounds.contains([c.lat, c.lng])) continue;
+        const pt = map.latLngToContainerPoint([c.lat, c.lng]);
+        const estW = c.city.length * 12 + 12;
+        const estH = 18;
+        const box = [pt.x - estW / 2 - 4, pt.y - estH / 2 - 3, pt.x + estW / 2 + 4, pt.y + estH / 2 + 3];
+        let hit = false;
+        for (let j = 0; j < placed.length; j++) {
+          const b = placed[j];
+          if (!(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3])) { hit = true; break; }
+        }
+        if (hit) continue;
+        placed.push(box);
+        shown++;
+        L.marker([c.lat, c.lng], {
+          icon: L.divIcon({ className: '', html: `<div class="city-label">${c.city}</div>`, iconSize: [0, 0] }),
+          interactive: false,
+          zIndexOffset: -50
+        }).addTo(nationalCityLabelGroup);
+      }
+    }
+
+    const baseRailGroup = L.layerGroup().addTo(map);
+    const convPolys = [];
+    const hsrPolys = [];
+    for (let i = 0; i < RAIL_LINES.length; i++) {
+      const ln = RAIL_LINES[i];
+      if (ln[1] === 1) hsrPolys.push(ln[2]);
+      else convPolys.push(ln[2]);
+    }
+    L.polyline(convPolys, { renderer: canvasRenderer, color: '#64748b', weight: 2.3, opacity: 0.45, interactive: false }).addTo(baseRailGroup);
+    L.polyline(convPolys, { renderer: canvasRenderer, color: '#ffffff', weight: 1.2, dashArray: '5, 5', opacity: 0.9, interactive: false }).addTo(baseRailGroup);
+    L.polyline(hsrPolys, { renderer: canvasRenderer, color: '#e11d48', weight: 1.5, opacity: 0.34, interactive: false }).addTo(baseRailGroup);
+
+    const bgMajorGroup = L.layerGroup().addTo(map);
+    const bgRegionalGroup = L.layerGroup();
+    const bgLocalGroup = L.layerGroup();
+
+    for (let i = 0; i < STATIONS.length; i++) {
+      const s = STATIONS[i];
+      const isMajor = s.outTotal >= 140;
+      const isRegional = !isMajor && s.outTotal >= 45;
+      const targetGroup = isMajor ? bgMajorGroup : (isRegional ? bgRegionalGroup : bgLocalGroup);
+      const cm = L.circleMarker([s.lat, s.lng], {
+        renderer: canvasRenderer,
+        radius: isMajor ? 2.6 : (isRegional ? 2.0 : 1.7),
+        color: isMajor ? '#475569' : '#94a3b8',
+        weight: 0.7,
+        fillColor: '#ffffff',
+        fillOpacity: isMajor ? 0.92 : 0.72
+      });
+      cm.on('click', () => handleMapStationClick(i));
+      cm.bindTooltip(`${s.name}（${s.city} 直达 ${s.outTotal} 站）`, { direction: 'top', offset: [0, -4] });
+      cm.addTo(targetGroup);
+    }
+
+    let appMode = 'plan'; // 'plan' (行程方案, default) | 'reach' (探索)
+
+    function updateZoomLayers() {
+      const z = map.getZoom();
+      if (z >= 7) {
+        if (map.hasLayer(provLabelGroup)) map.removeLayer(provLabelGroup);
+        if (!map.hasLayer(bgRegionalGroup)) map.addLayer(bgRegionalGroup);
+        if (!map.hasLayer(bgLocalGroup)) map.addLayer(bgLocalGroup);
+      } else if (z >= 6) {
+        if (!map.hasLayer(provLabelGroup)) map.addLayer(provLabelGroup);
+        if (!map.hasLayer(bgRegionalGroup)) map.addLayer(bgRegionalGroup);
+        if (map.hasLayer(bgLocalGroup)) map.removeLayer(bgLocalGroup);
+      } else {
+        if (!map.hasLayer(provLabelGroup)) map.addLayer(provLabelGroup);
+        if (map.hasLayer(bgRegionalGroup)) map.removeLayer(bgRegionalGroup);
+        if (map.hasLayer(bgLocalGroup)) map.removeLayer(bgLocalGroup);
+      }
+      renderNationalCityLabels();
+    }
+    map.on('zoomend', () => {
+      updateZoomLayers();
+      if (appMode === 'reach') renderSmartLabels();
+      if (appMode === 'plan') renderPlanArrows();
+    });
+    map.on('moveend', () => {
+      renderNationalCityLabels();
+      if (appMode === 'reach') renderSmartLabels();
+    });
+    updateZoomLayers();
+
+    // =========================================================================
+    // 3. 真实铁路网路径追踪（极速单源 / 多源 Dijkstra）
+    // =========================================================================
+    const MAX_CITY_HOP_KM = 20;
+    const CITY_HOP_PENALTY_PER_KM = 1.5;
+    const SAME_STATION_TRANSFER_PENALTY_MIN = 35;
+    const CITY_HOP_TRANSFER_PENALTY_MIN = 60;
+    function stationDistKm(idxA, idxB) {
+      const a = STATIONS[idxA], b = STATIONS[idxB];
+      if (!a || !b) return Infinity;
+      const toRad = Math.PI / 180;
+      const dLat = (b.lat - a.lat) * toRad;
+      const dLng = (b.lng - a.lng) * toRad;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    let cachedTreeOrigin = -1;
+    let railParent = null;
+
+    function computeRailTree(originIdx) {
+      if (cachedTreeOrigin === originIdx && railParent) return railParent;
+      const N = STATIONS.length;
+      const dist = new Float64Array(N); dist.fill(1e18);
+      const parent = new Int32Array(N); parent.fill(-1);
+      const vis = new Uint8Array(N);
+      const heapN = new Int32Array(N * 4);
+      const heapD = new Float64Array(N * 4);
+      let hSize = 0;
+
+      const push = (node, d) => {
+        let i = hSize++;
+        heapN[i] = node; heapD[i] = d;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heapD[p] <= heapD[i]) break;
+          const tn = heapN[p]; heapN[p] = heapN[i]; heapN[i] = tn;
+          const td = heapD[p]; heapD[p] = heapD[i]; heapD[i] = td;
+          i = p;
+        }
+      };
+      const pop = () => {
+        const res = heapN[0]; hSize--;
+        if (hSize > 0) {
+          heapN[0] = heapN[hSize]; heapD[0] = heapD[hSize];
+          let i = 0;
+          while (true) {
+            let l = (i << 1) + 1, r = l + 1, sm = i;
+            if (l < hSize && heapD[l] < heapD[sm]) sm = l;
+            if (r < hSize && heapD[r] < heapD[sm]) sm = r;
+            if (sm === i) break;
+            const tn = heapN[i]; heapN[i] = heapN[sm]; heapN[sm] = tn;
+            const td = heapD[i]; heapD[i] = heapD[sm]; heapD[sm] = td;
+            i = sm;
+          }
+        }
+        return res;
+      };
+
+      dist[originIdx] = 0;
+      push(originIdx, 0);
+      while (hSize > 0) {
+        const u = pop();
+        if (vis[u]) continue;
+        vis[u] = 1;
+        const edges = RAIL_ADJ[u];
+        if (!edges) continue;
+        const du = dist[u];
+        for (let k = 0; k < edges.length; k++) {
+          const e = edges[k], v = e[0];
+          if (vis[v]) continue;
+          const nd = du + e[1];
+          if (nd < dist[v]) { dist[v] = nd; parent[v] = u; push(v, nd); }
+        }
+      }
+      cachedTreeOrigin = originIdx;
+      railParent = parent;
+      return parent;
+    }
+
+    let cachedMultiKey = '';
+    let multiRailParent = null;
+
+    function computeMultiSourceRailTree(originIndices) {
+      const key = originIndices.join(',');
+      if (cachedMultiKey === key && multiRailParent) return multiRailParent;
+      const N = STATIONS.length;
+      const dist = new Float64Array(N); dist.fill(1e18);
+      const parent = new Int32Array(N); parent.fill(-1);
+      const vis = new Uint8Array(N);
+      const heapN = new Int32Array(N * 4);
+      const heapD = new Float64Array(N * 4);
+      let hSize = 0;
+
+      const push = (node, d) => {
+        let i = hSize++;
+        heapN[i] = node; heapD[i] = d;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heapD[p] <= heapD[i]) break;
+          const tn = heapN[p]; heapN[p] = heapN[i]; heapN[i] = tn;
+          const td = heapD[p]; heapD[p] = heapD[i]; heapD[i] = td;
+          i = p;
+        }
+      };
+      const pop = () => {
+        const res = heapN[0]; hSize--;
+        if (hSize > 0) {
+          heapN[0] = heapN[hSize]; heapD[0] = heapD[hSize];
+          let i = 0;
+          while (true) {
+            let l = (i << 1) + 1, r = l + 1, sm = i;
+            if (l < hSize && heapD[l] < heapD[sm]) sm = l;
+            if (r < hSize && heapD[r] < heapD[sm]) sm = r;
+            if (sm === i) break;
+            const tn = heapN[i]; heapN[i] = heapN[sm]; heapN[sm] = tn;
+            const td = heapD[i]; heapD[i] = heapD[sm]; heapD[sm] = td;
+            i = sm;
+          }
+        }
+        return res;
+      };
+
+      for (let i = 0; i < originIndices.length; i++) {
+        dist[originIndices[i]] = 0;
+        push(originIndices[i], 0);
+      }
+      while (hSize > 0) {
+        const u = pop();
+        if (vis[u]) continue;
+        vis[u] = 1;
+        const edges = RAIL_ADJ[u];
+        if (!edges) continue;
+        const du = dist[u];
+        for (let k = 0; k < edges.length; k++) {
+          const e = edges[k], v = e[0];
+          if (vis[v]) continue;
+          const nd = du + e[1];
+          if (nd < dist[v]) { dist[v] = nd; parent[v] = u; push(v, nd); }
+        }
+      }
+      cachedMultiKey = key;
+      multiRailParent = parent;
+      return parent;
+    }
+
+    function traceRailCoords(originIdx, destIdx) {
+      const parent = computeRailTree(originIdx);
+      const chain = [];
+      let cur = destIdx, guard = 0;
+      while (cur !== -1 && cur !== originIdx && guard < 300) {
+        chain.push(cur);
+        cur = parent[cur];
+        guard++;
+      }
+      if (cur === originIdx) {
+        chain.push(originIdx);
+        chain.reverse();
+        return chain.map(idx => [STATIONS[idx].lat, STATIONS[idx].lng]);
+      }
+      return [[STATIONS[originIdx].lat, STATIONS[originIdx].lng], [STATIONS[destIdx].lat, STATIONS[destIdx].lng]];
+    }
+
+    // =========================================================================
+    // 4. 状态管理 & 三档独立条件评估（支持单站与全市出发）
+    // =========================================================================
+    const DEFAULT_HUB_KEYS = ['C:上海', 'S:JXH', 'S:IZQ', 'S:PZM', 'S:ZAF', 'S:VNP'];
+    const MAX_QUICK_SLOTS = 10;
+    const HISTORY_STORAGE_KEY = 'china_rail_origin_history_v1';
+
+    function isValidOriginKey(k) {
+      if (typeof k !== 'string') return false;
+      if (k.startsWith('S:')) return CODE_TO_IDX.has(k.slice(2));
+      if (k.startsWith('C:')) return CITY_GROUPS.has(k.slice(2));
+      return false;
+    }
+    function normalizeOriginKey(raw) {
+      if (typeof raw !== 'string') return null;
+      if (raw.startsWith('S:') || raw.startsWith('C:')) return isValidOriginKey(raw) ? raw : null;
+      if (CODE_TO_IDX.has(raw)) return 'S:' + raw;
+      return null;
+    }
+    function resolveReachOrigin(key) {
+      if (key && key.startsWith('C:')) {
+        const city = key.slice(2);
+        const g = CITY_GROUPS.get(city);
+        if (g && g.indices.length > 0) {
+          let sumLat = 0, sumLng = 0, bestIdx = g.indices[0], bestOut = -1;
+          for (const idx of g.indices) {
+            sumLat += STATIONS[idx].lat;
+            sumLng += STATIONS[idx].lng;
+            if (STATIONS[idx].outTotal > bestOut) { bestOut = STATIONS[idx].outTotal; bestIdx = idx; }
+          }
+          return {
+            key, type: 'city', city,
+            label: `${city}（全市）`, pillLabel: `${city}(全市)`,
+            indices: g.indices, indexSet: new Set(g.indices),
+            primaryIdx: bestIdx, centerLat: sumLat / g.indices.length, centerLng: sumLng / g.indices.length
+          };
+        }
+      }
+      const code = (key && key.startsWith('S:')) ? key.slice(2) : 'SHH';
+      const idx = CODE_TO_IDX.get(code) ?? 0;
+      const st = STATIONS[idx];
+      return {
+        key: 'S:' + st.code, type: 'station', city: st.city,
+        label: st.name, pillLabel: st.name,
+        indices: [idx], indexSet: new Set([idx]),
+        primaryIdx: idx, centerLat: st.lat, centerLng: st.lng
+      };
+    }
+
+    function loadOriginHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (!raw) return [];
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return [];
+        return arr.map(normalizeOriginKey).filter(Boolean).slice(0, MAX_QUICK_SLOTS);
+      } catch (e) { return []; }
+    }
+    let originHistory = loadOriginHistory();
+    function saveOriginHistory() { try { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(originHistory)); } catch (e) {} }
+    function recordOriginHistory(key) {
+      if (!isValidOriginKey(key)) return;
+      originHistory = [key, ...originHistory.filter(k => k !== key)].slice(0, MAX_QUICK_SLOTS);
+      saveOriginHistory();
+    }
+    function getQuickPillEntries() {
+      const entries = [], seen = new Set();
+      for (const key of originHistory) {
+        if (!seen.has(key) && isValidOriginKey(key)) { entries.push({ key, isHistory: true }); seen.add(key); }
+      }
+      for (const key of DEFAULT_HUB_KEYS) {
+        if (entries.length >= MAX_QUICK_SLOTS) break;
+        if (!seen.has(key) && isValidOriginKey(key)) { entries.push({ key, isHistory: false }); seen.add(key); }
+      }
+      return entries;
+    }
+
+    const state = {
+      originKey: 'C:上海',
+      enableTime: true,
+      maxTime: 120,
+      enablePrice: true,
+      maxPrice: 60,
+      maxTransfers: 0,
+      allowCityHop: false,
+      trainType: 'all',
+      sortBy: 'price',
+      destQuery: '',
+      selectedDestIdx: -1,
+      selectedTransferPlanIdx: 0,
+      listLimit: 120
+    };
+
+    let currentOrigin = resolveReachOrigin(state.originKey);
+    let currentMatched = [];
+    let currentRouteMap = new Map();
+    let currentMatchedMap = new Map();
+
+    function parseRoute(r, fromIdx) {
+      const fromName = STATIONS[fromIdx].name;
+      const options = [];
+      if (r[6] > 0 && r[3] > 0 && r[4] > 0) {
+        options.push({ bucket: 'hsr', label: '高铁/城际 (G/T/K/C)', shortLabel: '高', time: r[3], minPrice: r[4], maxPrice: r[5], cnt: r[6], fastest: r[7], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+      }
+      if (r[11] > 0 && r[8] > 0 && r[9] > 0) {
+        options.push({ bucket: 'emu', label: '动集/市郊 (D/S)', shortLabel: '动', time: r[8], minPrice: r[9], maxPrice: r[10], cnt: r[11], fastest: r[12], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+      }
+      if (r[16] > 0 && r[13] > 0 && r[14] > 0) {
+        options.push({ bucket: 'conv', label: '普速列车 (Z/N/V/Y)', shortLabel: '普', time: r[13], minPrice: r[14], ywPrice: r[15], cnt: r[16], fastest: r[17], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+      }
+      return { toIdx: r[0], km: r[1], fareSrc: r[2], tiers: r[18], options };
+    }
+
+    function evaluateRoute(parsed) {
+      const allMatched = parsed.options.filter(opt => {
+        if (state.trainType !== 'all' && opt.bucket !== state.trainType) return false;
+        if (state.enableTime && opt.time > state.maxTime) return false;
+        if (state.enablePrice && opt.minPrice > state.maxPrice) return false;
+        return true;
+      });
+      if (allMatched.length === 0) return null;
+
+      const bestByBucket = new Map();
+      let minPrice = Infinity, minTime = Infinity, bestFromIdx = allMatched[0].fromIdx;
+      let hasAffordable = false;
+      for (const o of allMatched) {
+        if (o.minPrice < minPrice || (o.minPrice === minPrice && o.time < minTime)) {
+          minPrice = o.minPrice; bestFromIdx = o.fromIdx;
+        }
+        if (o.time < minTime) minTime = o.time;
+        if (o.bucket === 'conv' || o.bucket === 'emu') hasAffordable = true;
+        const ex = bestByBucket.get(o.bucket);
+        if (!ex || o.minPrice < ex.minPrice || (o.minPrice === ex.minPrice && o.time < ex.time)) {
+          bestByBucket.set(o.bucket, o);
+        }
+      }
+      const bucketOrder = { conv: 0, emu: 1, hsr: 2 };
+      const matchedOptions = Array.from(bestByBucket.values()).sort((a, b) => bucketOrder[a.bucket] - bucketOrder[b.bucket]);
+      return { ...parsed, station: STATIONS[parsed.toIdx], matchedOptions, minPrice, minTime, bestFromIdx, hasAffordable };
+    }
+
+    function formatTime(min) {
+      if (min < 60) return `${min}分`;
+      const h = Math.floor(min / 60), m = min % 60;
+      return m === 0 ? `${h}小时` : `${h}h${m}m`;
+    }
+    function formatTimeZh(min) {
+      if (min < 60) return `${min}分`;
+      const h = Math.floor(min / 60), m = min % 60;
+      return m === 0 ? `${h}小时` : `${h}时${m}分`;
+    }
+    function fmtYuan(v) {
+      if (!v) return '-';
+      return Number.isInteger(v) ? `${v}` : v.toFixed(1);
+    }
+
+    // =========================================================================
+    // 5. 地图发光层与智能标签渲染
+    // =========================================================================
+    const glowRailGroup = L.layerGroup().addTo(map);
+    const planArrowGroup = L.layerGroup().addTo(map);
+    const reachDotsGroup = L.layerGroup().addTo(map);
+    const smartLabelsGroup = L.layerGroup().addTo(map);
+    let activePlanLegCoords = [];
+
+    function renderPlanArrows() {
+      planArrowGroup.clearLayers();
+      if (appMode !== 'plan' || !activePlanLegCoords.length) return;
+      const spacingPx = 54;
+      const endMarginPx = 24;
+      for (let li = 0; li < activePlanLegCoords.length; li++) {
+        const coords = activePlanLegCoords[li];
+        if (!coords || coords.length < 2) continue;
+        const pts = coords.map(c => map.latLngToLayerPoint(c));
+        let totalPx = 0;
+        const segLens = [];
+        for (let i = 1; i < pts.length; i++) {
+          const d = pts[i].distanceTo(pts[i - 1]);
+          segLens.push(d);
+          totalPx += d;
+        }
+        if (totalPx < endMarginPx * 2 + 12) continue;
+        let nextDist = Math.max(endMarginPx, (totalPx % spacingPx) / 2);
+        if (nextDist < endMarginPx) nextDist += spacingPx;
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const len = segLens[i - 1];
+          if (len <= 0.001) continue;
+          const p0 = pts[i - 1], p1 = pts[i];
+          const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
+          while (nextDist <= acc + len && nextDist <= totalPx - endMarginPx) {
+            const t = (nextDist - acc) / len;
+            const px = L.point(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t);
+            const ll = map.layerPointToLatLng(px);
+            L.marker(ll, {
+              icon: L.divIcon({
+                className: '',
+                html: `<div class="nav-arrow" style="transform:translate(-50%,-50%) rotate(${angle.toFixed(1)}deg)"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 1.5 L7.5 5 L2.5 8.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`,
+                iconSize: [0, 0]
+              }),
+              interactive: false,
+              zIndexOffset: 600
+            }).addTo(planArrowGroup);
+            nextDist += spacingPx;
+          }
+          acc += len;
+        }
+      }
+    }
+
+    function renderGlowAndDots() {
+      glowRailGroup.clearLayers();
+      planArrowGroup.clearLayers();
+      activePlanLegCoords = [];
+      reachDotsGroup.clearLayers();
+      const origin = currentOrigin;
+      const parent = origin.type === 'city'
+        ? computeMultiSourceRailTree(origin.indices)
+        : computeRailTree(origin.primaryIdx);
+
+      const edgeTypeMap = new Map();
+      const isolatedLines = [];
+
+      for (let i = 0; i < currentMatched.length; i++) {
+        const item = currentMatched[i];
+        const flag = item.hasAffordable ? 2 : 1;
+        let cur = item.toIdx, guard = 0, reachedOrigin = false;
+        while (cur !== -1 && !origin.indexSet.has(cur) && guard < 300) {
+          const p = parent[cur];
+          if (p === -1) break;
+          const a = cur < p ? cur : p, b = cur < p ? p : cur;
+          const key = (a << 14) | b;
+          const prevFlag = edgeTypeMap.get(key) || 0;
+          if (flag > prevFlag) edgeTypeMap.set(key, flag);
+          cur = p;
+          if (origin.indexSet.has(cur)) { reachedOrigin = true; break; }
+          guard++;
+        }
+        if (!reachedOrigin) isolatedLines.push({ toIdx: item.toIdx, fromIdx: item.bestFromIdx, flag });
+      }
+
+      const blueSegs = [], greenSegs = [];
+      edgeTypeMap.forEach((flag, key) => {
+        const a = key >> 14, b = key & 0x3fff;
+        const seg = [[STATIONS[a].lat, STATIONS[a].lng], [STATIONS[b].lat, STATIONS[b].lng]];
+        if (flag === 2) greenSegs.push(seg); else blueSegs.push(seg);
+      });
+
+      if (blueSegs.length > 0) {
+        L.polyline(blueSegs, { renderer: svgRenderer, color: '#60a5fa', weight: 7, opacity: 0.28, lineCap: 'round', interactive: false }).addTo(glowRailGroup);
+        L.polyline(blueSegs, { renderer: svgRenderer, color: '#1d4ed8', weight: 3.0, opacity: 0.92, lineCap: 'round', interactive: false, className: 'rail-glow-hsr' }).addTo(glowRailGroup);
+      }
+      if (greenSegs.length > 0) {
+        L.polyline(greenSegs, { renderer: svgRenderer, color: '#2dd4bf', weight: 7, opacity: 0.30, lineCap: 'round', interactive: false }).addTo(glowRailGroup);
+        L.polyline(greenSegs, { renderer: svgRenderer, color: '#0f766e', weight: 3.1, opacity: 0.95, lineCap: 'round', interactive: false, className: 'rail-glow-conv' }).addTo(glowRailGroup);
+      }
+      isolatedLines.forEach(({ toIdx, fromIdx, flag }) => {
+        const srcSt = STATIONS[fromIdx] || STATIONS[origin.primaryIdx];
+        L.polyline([[srcSt.lat, srcSt.lng], [STATIONS[toIdx].lat, STATIONS[toIdx].lng]], {
+          renderer: svgRenderer, color: flag === 2 ? '#0f766e' : '#1d4ed8', weight: 2.0, dashArray: '5, 5', opacity: 0.7, interactive: false
+        }).addTo(glowRailGroup);
+      });
+
+      if (state.selectedDestIdx >= 0) {
+        const matchedSel = currentMatchedMap.get(state.selectedDestIdx);
+        const activeTp = matchedSel
+          ? ((matchedSel.transferPlans && matchedSel.transferPlans[state.selectedTransferPlanIdx]) || matchedSel.transferPlan)
+          : null;
+        if (activeTp && activeTp.legs.length > 1) {
+          const legCols = ['#d97706', '#7c3aed', '#1d4ed8', '#0f766e'];
+          activeTp.legs.forEach((leg, li) => {
+            if (leg.cityHopFrom >= 0) {
+              const sA = STATIONS[leg.cityHopFrom], sB = STATIONS[leg.from];
+              L.polyline([[sA.lat, sA.lng], [sB.lat, sB.lng]], { renderer: svgRenderer, color: '#7c3aed', weight: 2.4, dashArray: '4, 5', opacity: 0.9, interactive: false }).addTo(glowRailGroup);
+            }
+            const segCoords = traceRailCoords(leg.from, leg.to);
+            const col = legCols[li % legCols.length];
+            L.polyline(segCoords, { renderer: svgRenderer, color: '#fbbf24', weight: 10, opacity: 0.35, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(glowRailGroup);
+            L.polyline(segCoords, { renderer: svgRenderer, color: col, weight: 4.2, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, className: 'rail-glow-focus' }).addTo(glowRailGroup);
+          });
+          for (let li = 0; li < activeTp.legs.length - 1; li++) {
+            const arrIdx = activeTp.legs[li].to;
+            const nextDepIdx = activeTp.legs[li + 1].from;
+            const stArr = STATIONS[arrIdx];
+            const tLabel = arrIdx === nextDepIdx ? `换${li + 1} ${stArr.name}` : `换${li + 1} ${stArr.name}→${STATIONS[nextDepIdx].name}`;
+            L.circleMarker([stArr.lat, stArr.lng], { renderer: canvasRenderer, radius: 5.5, color: '#fff', weight: 2, fillColor: '#7c3aed', fillOpacity: 1 }).addTo(reachDotsGroup);
+            L.marker([stArr.lat, stArr.lng], {
+              icon: L.divIcon({ className: '', html: `<div class="transfer-pill">${tLabel}</div>`, iconSize: [0, 0] }),
+              zIndexOffset: 980, interactive: false
+            }).addTo(reachDotsGroup);
+          }
+        } else if (currentRouteMap.has(state.selectedDestIdx)) {
+          const selFromIdx = matchedSel ? matchedSel.bestFromIdx : (currentRouteMap.get(state.selectedDestIdx).options[0]?.fromIdx ?? origin.primaryIdx);
+          const selCoords = traceRailCoords(selFromIdx, state.selectedDestIdx);
+          L.polyline(selCoords, { renderer: svgRenderer, color: '#fbbf24', weight: 10, opacity: 0.42, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(glowRailGroup);
+          L.polyline(selCoords, { renderer: svgRenderer, color: '#d97706', weight: 4.2, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false, className: 'rail-glow-focus' }).addTo(glowRailGroup);
+        }
+      }
+
+      for (let i = 0; i < currentMatched.length; i++) {
+        const item = currentMatched[i], st = item.station, isSel = item.toIdx === state.selectedDestIdx;
+        const dot = L.circleMarker([st.lat, st.lng], {
+          renderer: canvasRenderer,
+          radius: isSel ? 7 : 4.8,
+          color: '#ffffff', weight: 1.8,
+          fillColor: isSel ? '#d97706' : (item.hasAffordable ? '#0f766e' : '#1d4ed8'),
+          fillOpacity: 1
+        });
+        dot.on('click', () => selectDestination(item.toIdx));
+        const fromTip = origin.type === 'city' ? `<br/>出发：${STATIONS[item.bestFromIdx].name}` : '';
+        dot.bindTooltip(`<strong>${st.name}</strong>（${st.city}）<br/>最低 ¥${fmtYuan(item.minPrice)} 最快 ${formatTime(item.minTime)}${fromTip}`, { direction: 'top', offset: [0, -6] });
+        dot.addTo(reachDotsGroup);
+      }
+
+      origin.indices.forEach(sIdx => {
+        const st = STATIONS[sIdx], isPrimary = sIdx === origin.primaryIdx;
+        L.marker([st.lat, st.lng], {
+          icon: L.divIcon({
+            className: '',
+            html: `<div class="origin-marker" style="${isPrimary ? '' : 'width:14px;height:14px;border-width:2px;'}"></div>`,
+            iconSize: isPrimary ? [20, 20] : [14, 14],
+            iconAnchor: isPrimary ? [10, 10] : [7, 7]
+          }),
+          zIndexOffset: isPrimary ? 1000 : 990
+        }).bindTooltip(
+          origin.type === 'city' ? `出发城市：${origin.city} ${st.name}（直达 ${st.outTotal} 站）` : `出发站：${st.name}（直达 ${st.outTotal} 站）`,
+          { direction: 'top', offset: [0, -10] }
+        ).addTo(reachDotsGroup);
+      });
+
+      renderSmartLabels();
+    }
+
+    function renderSmartLabels() {
+      smartLabelsGroup.clearLayers();
+      if (currentMatched.length === 0) return;
+      const bounds = map.getBounds().pad(0.08);
+      const placed = [];
+      currentOrigin.indices.forEach(sIdx => {
+        const oPt = map.latLngToContainerPoint([STATIONS[sIdx].lat, STATIONS[sIdx].lng]);
+        placed.push([oPt.x - 24, oPt.y - 24, oPt.x + 24, oPt.y + 24]);
+      });
+
+      const candidates = [];
+      for (let i = 0; i < currentMatched.length; i++) {
+        const item = currentMatched[i], st = item.station;
+        if (!bounds.contains([st.lat, st.lng])) continue;
+        const priority = (item.toIdx === state.selectedDestIdx ? 1e9 : 0) + st.outTotal * 2 + (item.fareSrc > 0 ? 120 : 0) - item.minPrice * 0.25;
+        candidates.push({ item, priority });
+      }
+      candidates.sort((a, b) => b.priority - a.priority);
+
+      let shown = 0;
+      for (let i = 0; i < candidates.length && shown < 40; i++) {
+        const item = candidates[i].item, st = item.station;
+        const pt = map.latLngToContainerPoint([st.lat, st.lng]);
+        const estW = Math.max(78, st.name.length * 12 + 52), estH = 24;
+        const box = [pt.x - estW / 2 - 4, pt.y - estH / 2 - 3, pt.x + estW / 2 + 4, pt.y + estH / 2 + 3];
+        let collides = false;
+        if (item.toIdx !== state.selectedDestIdx) {
+          for (let j = 0; j < placed.length; j++) {
+            const b = placed[j];
+            if (!(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3])) { collides = true; break; }
+          }
+        }
+        if (collides) continue;
+        placed.push(box); shown++;
+        const isSel = item.toIdx === state.selectedDestIdx;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="station-label-marker ${item.hasAffordable ? 'cheap' : ''} ${isSel ? 'selected' : ''}"><span>${st.name}</span><span class="m-price">¥${fmtYuan(item.minPrice)}</span><span class="m-time">${formatTime(item.minTime)}</span></div>`,
+          iconSize: [0, 0]
+        });
+        L.marker([st.lat, st.lng], { icon, zIndexOffset: isSel ? 950 : 600 }).on('click', () => selectDestination(item.toIdx)).addTo(smartLabelsGroup);
+      }
+    }
+
+    // =========================================================================
+    // 6. 顶栏快捷枢纽 + 右侧瑞士台账表格与地图抽屉
+    // =========================================================================
+    function renderQuickHubs() {
+      const container = document.getElementById('originPills');
+      const entries = getQuickPillEntries();
+      let html = entries.map(({ key, isHistory }) => {
+        const info = resolveReachOrigin(key);
+        return `<button class="origin-pill ${isHistory ? 'history' : ''} ${key === state.originKey ? 'active' : ''}" data-key="${key}" title="${isHistory ? '最近搜索' : '默认枢纽'}">${info.pillLabel}</button>`;
+      }).join('');
+      if (originHistory.length > 0) {
+        html += `<button class="origin-reset-btn" id="btnResetHistory" title="清空历史，恢复5个默认枢纽">清空</button>`;
+      }
+      container.innerHTML = html;
+      container.querySelectorAll('.origin-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (appMode !== 'reach') switchAppMode('reach');
+          switchOrigin(btn.dataset.key, true, false);
+        });
+      });
+      const resetBtn = document.getElementById('btnResetHistory');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => { originHistory = []; saveOriginHistory(); renderQuickHubs(); });
+      }
+    }
+
+    function switchOrigin(keyOrIdx, flyToStation = true, recordHistory = true) {
+      let newKey = typeof keyOrIdx === 'number'
+        ? (keyOrIdx >= 0 && keyOrIdx < STATIONS.length ? 'S:' + STATIONS[keyOrIdx].code : null)
+        : normalizeOriginKey(keyOrIdx);
+      if (!newKey) return;
+
+      state.originKey = newKey;
+      currentOrigin = resolveReachOrigin(newKey);
+      state.selectedDestIdx = -1;
+      state.listLimit = 120;
+      state.destQuery = '';
+      document.getElementById('destFilterInput').value = '';
+      document.getElementById('reachTableWrap').scrollTop = 0;
+      if (recordHistory) recordOriginHistory(newKey);
+      document.getElementById('originSearch').value = currentOrigin.label;
+      document.getElementById('searchDropdown').classList.remove('open');
+      closeDrawer(false);
+      renderQuickHubs();
+      renderAll();
+      if (flyToStation) {
+        const targetZoom = state.enableTime && state.maxTime <= 180 ? 7 : 5;
+        map.flyTo([currentOrigin.centerLat, currentOrigin.centerLng], Math.max(map.getZoom(), targetZoom), { duration: 0.6 });
+      }
+    }
+
+    function updateFilterLabels() {
+      document.getElementById('timeCustomInput').disabled = !state.enableTime;
+      document.getElementById('priceCustomInput').disabled = !state.enablePrice;
+      const parts = [];
+      if (state.enableTime) parts.push(`≤${formatTime(state.maxTime)}`);
+      if (state.enablePrice) parts.push(`≤¥${fmtYuan(state.maxPrice)}`);
+      if (state.maxTransfers > 0) parts.push(`≤${state.maxTransfers}转`);
+      if (state.trainType === 'hsr') parts.push('仅高铁');
+      if (state.trainType === 'emu') parts.push('仅动集');
+      if (state.trainType === 'conv') parts.push('仅普速');
+      document.getElementById('filterSummary').textContent = parts.length ? parts.join(' ') : '全部可达最低价';
+
+      document.querySelectorAll('#timeChips .rbtn').forEach(c => {
+        c.classList.toggle('active', state.enableTime && Number(c.dataset.val) === state.maxTime);
+      });
+      document.querySelectorAll('#priceChips .rbtn').forEach(c => {
+        c.classList.toggle('active', state.enablePrice && Number(c.dataset.val) === state.maxPrice);
+      });
+      document.querySelectorAll('#reachTransferChips .rbtn').forEach(c => {
+        c.classList.toggle('active', Number(c.dataset.val) === state.maxTransfers);
+      });
+    }
+
+    function renderResultTable() {
+      const q = state.destQuery.trim().toLowerCase();
+      const filtered = q
+        ? currentMatched.filter(m => {
+            const s = m.station;
+            return s.name.includes(q) || s.city.includes(q) || s.prov.includes(q) || s.pinyin.includes(q) || s.code.toLowerCase().includes(q);
+          })
+        : currentMatched;
+
+      const tbody = document.getElementById('reachTbody');
+      const emptyEl = document.getElementById('reachEmpty');
+      const lmWrap = document.getElementById('reachLoadMoreWrap');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        lmWrap.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const slice = filtered.slice(0, state.listLimit);
+      // Scale visual comparison bar cleanly against active price cap or slice max
+      let barMax = state.enablePrice ? state.maxPrice : 0;
+      for (let i = 0; i < slice.length; i++) if (slice[i].minPrice > barMax) barMax = slice[i].minPrice;
+      if (barMax <= 0) barMax = 100;
+
+      tbody.innerHTML = slice.map(item => {
+        const st = item.station;
+        const area = st.prov && st.prov !== st.city ? `${st.prov} ${st.city}` : st.city;
+        const pct = Math.max(8, Math.min(100, Math.round((item.minPrice / barMax) * 100)));
+        const hsrOnly = !item.hasAffordable;
+
+        let subLine = area;
+        let pillsHtml = '';
+        if (item.isTransferOnly && item.transferPlan) {
+          const vias = item.transferPlan.legs.slice(0, -1).map(l => STATIONS[l.to].name);
+          const startName = currentOrigin.type === 'city' ? `${STATIONS[item.transferPlan.legs[0].from].name}发 ` : '';
+          subLine = `${area} ${startName}经 ${vias.join('→')}`;
+          pillsHtml = `<span class="mode-pill transfer">${item.transferPlan.transfers}转 ${vias[0]}</span>`;
+        } else {
+          const fromSub = currentOrigin.type === 'city' ? ` ${STATIONS[item.bestFromIdx].name}发` : '';
+          subLine = `${area}${fromSub}`;
+          pillsHtml = item.matchedOptions.map(opt => `<span class="mode-pill ${opt.bucket}">${opt.shortLabel}¥${fmtYuan(opt.minPrice)}</span>`).join('');
+          if (item.transferPlan && item.transferPlan.totalPrice < item.minPrice) {
+            pillsHtml += `<span class="mode-pill transfer">${item.transferPlan.transfers}转¥${fmtYuan(item.transferPlan.totalPrice)}</span>`;
+          }
+        }
+
+        return `
+          <tr class="${state.selectedDestIdx === item.toIdx ? 'selected' : ''}" data-to="${item.toIdx}">
+            <td>
+              <div class="st-main">
+                <span>${st.name}</span>
+              </div>
+              <div class="st-sub">${subLine}</div>
+            </td>
+            <td>
+              <div class="price-cell ${hsrOnly ? 'hsr-only' : ''}">¥${fmtYuan(item.minPrice)}</div>
+              <div class="bar-track"><div class="bar-fill ${hsrOnly ? 'blue' : ''}" style="width:${pct}%"></div></div>
+            </td>
+            <td>
+              <div class="time-cell">${formatTime(item.minTime)}</div>
+              <div class="time-sub">${item.km} km</div>
+            </td>
+            <td>
+              <div class="pills-cell">${pillsHtml}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr[data-to]').forEach(tr => {
+        tr.addEventListener('click', () => selectDestination(Number(tr.dataset.to), true));
+      });
+
+      if (filtered.length > state.listLimit) {
+        lmWrap.classList.remove('hidden');
+        document.getElementById('loadMoreBtn').textContent = `加载更多（已显示 ${slice.length} / ${filtered.length} 站）`;
+      } else {
+        lmWrap.classList.add('hidden');
+      }
+    }
+
+    // Fast 2-objective (cheapest + fastest) layered DP for multi-transfer reachability within (maxTime, maxPrice)
+    function computeTransferReachability(origin, maxTransfers) {
+      const N = STATIONS.length;
+      const maxLegs = Math.max(1, Math.min(11, maxTransfers + 1));
+      const maxP = state.enablePrice ? state.maxPrice : 1e12;
+      const maxT = state.enableTime ? state.maxTime : 1e9;
+      const tType = state.trainType;
+      const allowCityHop = state.allowCityHop;
+      const excludeCity = origin.type === 'city' ? origin.city : null;
+
+      // Per-layer best-price state & best-time state for each node: { p, t, km, prev, prevMode, leg, viaCity }
+      // prevMode: 0 = from bestPrice of k-1, 1 = from bestTime of k-1
+      const bp = Array.from({ length: maxLegs + 1 }, () => new Array(N));
+      const bt = Array.from({ length: maxLegs + 1 }, () => new Array(N));
+
+      let active = [];
+      for (const s of origin.indices) {
+        const init = { p: 0, t: 0, km: 0, prev: -1, prevMode: 0, leg: null, viaCity: -1 };
+        bp[0][s] = init;
+        bt[0][s] = init;
+        active.push(s);
+      }
+
+      const tryRelax = (k, u, baseState, baseMode, viaCity, edges, nextActiveSet, nextActive) => {
+        for (let ei = 0; ei < edges.length; ei++) {
+          const r = edges[ei];
+          const v = r[0];
+          if (origin.indexSet.has(v)) continue;
+          if (excludeCity && STATIONS[v].city === excludeCity) continue;
+
+          // Test each matching bucket on this edge
+          const cands = [];
+          if ((tType === 'all' || tType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
+            cands.push({ bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1] });
+          }
+          if ((tType === 'all' || tType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
+            cands.push({ bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1] });
+          }
+          if ((tType === 'all' || tType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
+            cands.push({ bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1] });
+          }
+
+          for (let ci = 0; ci < cands.length; ci++) {
+            const opt = cands[ci];
+            const np = baseState.p + opt.price;
+            const nt = baseState.t + opt.time;
+            if (np > maxP || nt > maxT) continue;
+            const nkm = baseState.km + opt.km;
+
+            const curP = bp[k][v];
+            if (!curP || np < curP.p || (np === curP.p && nt < curP.t)) {
+              bp[k][v] = { p: np, t: nt, km: nkm, prev: u, prevMode: baseMode, leg: opt, viaCity };
+              if (!nextActiveSet[v]) { nextActiveSet[v] = 1; nextActive.push(v); }
+            }
+            const curT = bt[k][v];
+            if (!curT || nt < curT.t || (nt === curT.t && np < curT.p)) {
+              bt[k][v] = { p: np, t: nt, km: nkm, prev: u, prevMode: baseMode, leg: opt, viaCity };
+              if (!nextActiveSet[v]) { nextActiveSet[v] = 1; nextActive.push(v); }
+            }
+          }
+        }
+      };
+
+      for (let k = 1; k <= maxLegs; k++) {
+        const nextActiveSet = new Uint8Array(N);
+        const nextActive = [];
+        for (let ai = 0; ai < active.length; ai++) {
+          const u = active[ai];
+          const sP = bp[k - 1][u];
+          const sT = bt[k - 1][u];
+          const edges = ROUTES_BY_FROM[u];
+          if (edges) {
+            if (sP) tryRelax(k, u, sP, 0, -1, edges, nextActiveSet, nextActive);
+            if (sT && sT !== sP && (sT.p !== sP?.p || sT.t !== sP?.t)) {
+              tryRelax(k, u, sT, 1, -1, edges, nextActiveSet, nextActive);
+            }
+          }
+          if (allowCityHop && k >= 2) {
+            const g = CITY_GROUPS.get(STATIONS[u].city);
+            if (g && g.indices.length >= 2) {
+              for (let gi = 0; gi < g.indices.length; gi++) {
+                const u2 = g.indices[gi];
+                if (u2 === u || origin.indexSet.has(u2)) continue;
+                if (stationDistKm(u, u2) > MAX_CITY_HOP_KM) continue;
+                const e2 = ROUTES_BY_FROM[u2];
+                if (!e2) continue;
+                if (sP) tryRelax(k, u2, sP, 0, u, e2, nextActiveSet, nextActive);
+                if (sT && sT !== sP && (sT.p !== sP?.p || sT.t !== sP?.t)) {
+                  tryRelax(k, u2, sT, 1, u, e2, nextActiveSet, nextActive);
+                }
+              }
+            }
+          }
+        }
+        active = nextActive;
+        if (active.length === 0) break;
+      }
+
+      const bestTransferPlans = new Map();
+      function reconstruct(k, node, mode) {
+        const legs = [];
+        let cur = node, step = k, m = mode;
+        const seen = new Set([cur]);
+        while (step >= 1) {
+          const stObj = (m === 0 ? bp[step][cur] : bt[step][cur]);
+          if (!stObj || !stObj.leg) return null;
+          legs.push({ from: stObj.prev, to: cur, ...stObj.leg, cityHopFrom: stObj.viaCity });
+          const nextNode = stObj.viaCity >= 0 ? stObj.viaCity : stObj.prev;
+          if (seen.has(nextNode)) return null;
+          seen.add(nextNode);
+          cur = nextNode;
+          m = stObj.prevMode;
+          step--;
+        }
+        legs.reverse();
+        let totalPrice = 0, totalTime = 0, totalKm = 0;
+        for (const l of legs) { totalPrice += l.price; totalTime += l.time; totalKm += l.km; }
+        return {
+          legs,
+          transfers: legs.length - 1,
+          totalPrice: Math.round(totalPrice * 10) / 10,
+          totalTime,
+          totalKm
+        };
+      }
+
+      // Keep best valid plan PER transfer count (1-transfer, 2-transfer, ... up to maxTransfers)
+      for (let v = 0; v < N; v++) {
+        if (origin.indexSet.has(v)) continue;
+        if (excludeCity && STATIONS[v].city === excludeCity) continue;
+        const perK = [];
+        const seenSig = new Set();
+        for (let k = 2; k <= maxLegs; k++) {
+          let bestPricePlan = null;
+          const candP = bp[k][v];
+          if (candP) {
+            const p = reconstruct(k, v, 0);
+            if (p) {
+              bestPricePlan = p;
+              const sig = p.legs.map(l => `${l.from}>${l.to}`).join('|');
+              if (!seenSig.has(sig)) { seenSig.add(sig); perK.push(p); }
+            }
+          }
+          const candT = bt[k][v];
+          if (candT && (!bestPricePlan || candT.t < bestPricePlan.totalTime)) {
+            const p = reconstruct(k, v, 1);
+            if (p) {
+              const sig = p.legs.map(l => `${l.from}>${l.to}`).join('|');
+              if (!seenSig.has(sig)) { seenSig.add(sig); perK.push(p); }
+            }
+          }
+        }
+        if (perK.length > 0) {
+          perK.sort((a, b) => a.totalPrice - b.totalPrice || a.transfers - b.transfers || a.totalTime - b.totalTime);
+          bestTransferPlans.set(v, perK);
+        }
+      }
+      return bestTransferPlans;
+    }
+
+    function renderAll() {
+      updateFilterLabels();
+      currentOrigin = resolveReachOrigin(state.originKey);
+      currentRouteMap.clear();
+      currentMatchedMap.clear();
+      currentMatched = [];
+      const citySet = new Set();
+
+      if (currentOrigin.type === 'station') {
+        const fIdx = currentOrigin.primaryIdx;
+        const rawRoutes = ROUTES_BY_FROM[fIdx] || [];
+        for (let i = 0; i < rawRoutes.length; i++) {
+          const parsed = parseRoute(rawRoutes[i], fIdx);
+          currentRouteMap.set(parsed.toIdx, parsed);
+        }
+      } else {
+        const originCity = currentOrigin.city;
+        for (let si = 0; si < currentOrigin.indices.length; si++) {
+          const fIdx = currentOrigin.indices[si];
+          const rawRoutes = ROUTES_BY_FROM[fIdx] || [];
+          for (let i = 0; i < rawRoutes.length; i++) {
+            const toIdx = rawRoutes[i][0];
+            if (STATIONS[toIdx].city === originCity) continue;
+            const parsed = parseRoute(rawRoutes[i], fIdx);
+            const existing = currentRouteMap.get(toIdx);
+            if (!existing) currentRouteMap.set(toIdx, parsed);
+            else {
+              existing.options.push(...parsed.options);
+              if (parsed.km < existing.km) existing.km = parsed.km;
+              if (parsed.fareSrc > 0 && (existing.fareSrc === 0 || parsed.fareSrc < existing.fareSrc)) existing.fareSrc = parsed.fareSrc;
+            }
+          }
+        }
+      }
+
+      let globalMinP = Infinity;
+      currentRouteMap.forEach(parsed => {
+        const ev = evaluateRoute(parsed);
+        if (ev) {
+          currentMatched.push(ev);
+          currentMatchedMap.set(parsed.toIdx, ev);
+          citySet.add(ev.station.city);
+          if (ev.minPrice < globalMinP) globalMinP = ev.minPrice;
+        }
+      });
+
+      // Expand reachability with multi-transfer paths when maxTransfers > 0
+      if (state.maxTransfers > 0) {
+        const transferMap = computeTransferReachability(currentOrigin, state.maxTransfers);
+        transferMap.forEach((plans, toIdx) => {
+          const bestPlan = plans[0];
+          const existing = currentMatchedMap.get(toIdx);
+          if (existing) {
+            const cheaperPlans = plans.filter(p => p.totalPrice < existing.minPrice);
+            if (cheaperPlans.length > 0) {
+              existing.transferPlan = cheaperPlans[0];
+              existing.transferPlans = cheaperPlans;
+            }
+          } else {
+            const hasAff = bestPlan.legs.some(l => l.bucket === 'conv' || l.bucket === 'emu');
+            const item = {
+              toIdx,
+              km: bestPlan.totalKm,
+              fareSrc: 0,
+              tiers: '',
+              options: [],
+              station: STATIONS[toIdx],
+              matchedOptions: [],
+              minPrice: bestPlan.totalPrice,
+              minTime: bestPlan.totalTime,
+              bestFromIdx: bestPlan.legs[0].from,
+              hasAffordable: hasAff,
+              isTransferOnly: true,
+              transferPlan: bestPlan,
+              transferPlans: plans
+            };
+            currentMatched.push(item);
+            currentMatchedMap.set(toIdx, item);
+            citySet.add(item.station.city);
+            if (item.minPrice < globalMinP) globalMinP = item.minPrice;
+          }
+        });
+      }
+
+      currentMatched.sort((a, b) => {
+        if (state.sortBy === 'price') return a.minPrice - b.minPrice || a.minTime - b.minTime;
+        if (state.sortBy === 'time') return a.minTime - b.minTime || a.minPrice - b.minPrice;
+        return a.km - b.km || a.minTime - b.minTime;
+      });
+
+      document.getElementById('matchCount').textContent = currentMatched.length;
+      document.getElementById('cityCount').textContent = citySet.size;
+      document.getElementById('minReachPrice').textContent = globalMinP < Infinity ? `¥${fmtYuan(globalMinP)}` : '-';
+
+      renderResultTable();
+      renderGlowAndDots();
+      if (state.selectedDestIdx >= 0) renderDrawer(state.selectedDestIdx);
+    }
+
+    function handleMapStationClick(idx) {
+      if (appMode !== 'reach') return;
+      if (currentOrigin.indexSet.has(idx)) return;
+      selectDestination(idx, false);
+    }
+
+    function selectDestination(destIdx, panIfOutOfView = false) {
+      state.selectedDestIdx = destIdx;
+      state.selectedTransferPlanIdx = 0;
+      renderResultTable();
+      renderGlowAndDots();
+      renderDrawer(destIdx);
+      if (panIfOutOfView) {
+        const st = STATIONS[destIdx];
+        if (!map.getBounds().contains([st.lat, st.lng])) map.panTo([st.lat, st.lng], { animate: true, duration: 0.4 });
+      }
+    }
+
+    function renderDrawer(destIdx) {
+      const origin = currentOrigin, dest = STATIONS[destIdx];
+      const parsed = currentRouteMap.get(destIdx);
+      const matchedItem = currentMatchedMap.get(destIdx);
+      const tPlans = matchedItem && matchedItem.transferPlans && matchedItem.transferPlans.length > 0
+        ? matchedItem.transferPlans
+        : (matchedItem && matchedItem.transferPlan ? [matchedItem.transferPlan] : []);
+      if (state.selectedTransferPlanIdx >= tPlans.length) state.selectedTransferPlanIdx = 0;
+      const tp = tPlans.length > 0 ? tPlans[state.selectedTransferPlanIdx] : null;
+      document.getElementById('drawerTitle').textContent = `${origin.label} → ${dest.name}`;
+      const area = dest.prov && dest.prov !== dest.city ? `${dest.prov} ${dest.city}` : dest.city;
+
+      const bindGotoPlan = () => {
+        const gotoBtn = document.getElementById('btnGotoPlan');
+        if (!gotoBtn) return;
+        gotoBtn.addEventListener('click', () => {
+          planState.from = origin.type === 'city'
+            ? { type: 'city', city: origin.city, label: `${origin.city}（全市）` }
+            : { type: 'station', idx: origin.primaryIdx, label: STATIONS[origin.primaryIdx].name };
+          planState.to = { type: 'station', idx: destIdx, label: dest.name };
+          planState.maxTransfers = Math.max(2, state.maxTransfers);
+          planState.allowCityHop = state.allowCityHop;
+          document.getElementById('planFromInput').value = planState.from.label;
+          document.getElementById('planToInput').value = planState.to.label;
+          document.getElementById('planTransferInput').value = planState.maxTransfers;
+          document.getElementById('planAllowCityHop').checked = planState.allowCityHop;
+          switchAppMode('plan');
+        });
+      };
+
+      if (!parsed && !tp) {
+        document.getElementById('drawerSub').textContent = `${area} ｜ 车站码 ${dest.code}（直达全国 ${dest.outTotal} 站）`;
+        document.getElementById('drawerBody').innerHTML = `
+          <div class="empty-state" style="padding:16px 8px;">当前条件下，<strong>${origin.label}</strong> 暂无直达或可达车次至 <strong>${dest.name}</strong>。</div>
+          <button class="goto-plan-btn" id="btnGotoPlan">在「行程方案」中查找行程 →</button>
+          <button class="switch-origin-btn" id="btnSwitchOrigin">将「${dest.name}」设为出发站</button>
+        `;
+        bindGotoPlan();
+        document.getElementById('btnSwitchOrigin').addEventListener('click', () => switchOrigin(destIdx, true, true));
+        document.getElementById('detailDrawer').classList.add('open');
+        document.getElementById('drawerBackdrop').classList.add('open');
+        document.body.classList.add('mobile-drawer-open');
+        return;
+      }
+
+      const kmDisplay = parsed ? parsed.km : tp.totalKm;
+      document.getElementById('drawerSub').textContent = tp
+        ? `${area} ｜ 运价里程约 ${kmDisplay} km  找到 ${tPlans.length} 档中转可达`
+        : `${area} ｜ 运价里程约 ${kmDisplay} km`;
+
+      let sectionsHtml = '';
+
+      // 1) Always display matched multi-transfer plan(s) right at the top when present
+      if (tp) {
+        const tabsHtml = tPlans.length > 1
+          ? `<div class="tp-tabs" id="drawerTpTabs">${tPlans.map((p, idx) =>
+              `<button class="tp-tab ${idx === state.selectedTransferPlanIdx ? 'active' : ''}" data-tpidx="${idx}">${p.transfers}转 ¥${fmtYuan(p.totalPrice)} (${formatTime(p.totalTime)})</button>`
+            ).join('')}</div>`
+          : '';
+
+        const legsHtml = tp.legs.map((l, li) => {
+          const hop = l.cityHopFrom >= 0
+            ? `<div class="city-hop-tag" style="margin-bottom:4px; display:inline-block;">同城换站：${STATIONS[l.cityHopFrom].name} → ${STATIONS[l.from].name}（不含市内交通）</div>`
+            : '';
+          const typeText = l.shortLabel === '普' ? '普速' : (l.shortLabel === '动' ? '动集' : '高铁');
+          return `
+            ${hop}
+            <div class="fare-card matched">
+              <div class="fare-head">
+                <div><span class="train-badge ${l.bucket}">第${li + 1}段 ${typeText}</span></div>
+                <span class="fare-duration">${formatTime(l.time)}</span>
+              </div>
+              <div class="fare-seats" style="justify-content:space-between; align-items:center;">
+                <span style="font-size:12.5px; font-weight:700;">${STATIONS[l.from].name} → ${STATIONS[l.to].name}</span>
+                <span class="seat-chip">最低<strong>¥${fmtYuan(l.price)}</strong></span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        sectionsHtml += `
+          ${tabsHtml}
+          <div class="source-banner">
+            <span class="source-tag live" style="color:var(--purple);">${tp.transfers}次中转方案 合计 ¥${fmtYuan(tp.totalPrice)}</span>
+            <span>纯乘车 ${formatTime(tp.totalTime)}（不含候车）</span>
+          </div>
+          ${legsHtml}
+        `;
+      }
+
+      // 2) Direct options: matched cards shown directly; unmatched direct cards collapsed cleanly at bottom
+      if (parsed && parsed.options.length > 0) {
+        const srcHtml = parsed.fareSrc === 1
+          ? `<span class="source-tag live">12306 实测票价</span><span>耗时：精确时刻表</span>`
+          : parsed.fareSrc === 2
+            ? `<span class="source-tag live">12306 对向实测</span><span>耗时：精确时刻表</span>`
+            : `<span class="source-tag est">里程校准推算</span><span>耗时：精确时刻表</span>`;
+
+        const matchedDirect = [];
+        const unmatchedDirect = [];
+        parsed.options.forEach(opt => {
+          const okType = state.trainType === 'all' || state.trainType === opt.bucket;
+          const okTime = !state.enableTime || opt.time <= state.maxTime;
+          const okPrice = !state.enablePrice || opt.minPrice <= state.maxPrice;
+          const reasons = [];
+          if (!okTime) reasons.push(`超时(>${formatTime(state.maxTime)})`);
+          if (!okPrice) reasons.push(`超预算(>¥${fmtYuan(state.maxPrice)})`);
+          if (!okType) reasons.push('车型已过滤');
+          const rec = { opt, matched: okType && okTime && okPrice, reasons };
+          if (rec.matched) matchedDirect.push(rec);
+          else unmatchedDirect.push(rec);
+        });
+        matchedDirect.sort((a, b) => a.opt.minPrice - b.opt.minPrice || a.opt.time - b.opt.time);
+        unmatchedDirect.sort((a, b) => a.opt.minPrice - b.opt.minPrice || a.opt.time - b.opt.time);
+
+        const buildDirectCard = ({ opt, matched, reasons }) => {
+          const seatsHtml = opt.bucket === 'conv'
+            ? `<span class="seat-chip">硬座<strong>¥${fmtYuan(opt.minPrice)}</strong></span>${opt.ywPrice > 0 ? `<span class="seat-chip">硬卧<strong>¥${fmtYuan(opt.ywPrice)}</strong></span>` : ''}`
+            : `<span class="seat-chip">二等座<strong>${opt.maxPrice && opt.maxPrice > opt.minPrice ? `¥${fmtYuan(opt.minPrice)} ~ ¥${fmtYuan(opt.maxPrice)}` : `¥${fmtYuan(opt.minPrice)}`}</strong></span>`;
+          const fromBadge = origin.type === 'city' ? ` <span class="mode-pill">${opt.fromName}发</span>` : '';
+          return `
+            <div class="fare-card ${matched ? 'matched' : 'unmatched'}">
+              <div class="fare-head">
+                <div><span class="train-badge ${opt.bucket}">${opt.label}</span>${fromBadge}</div>
+                <span class="fare-duration">最快 ${formatTime(opt.time)}</span>
+              </div>
+              <div class="fare-seats">${seatsHtml}</div>
+              <div class="fare-status">
+                <span>${matched ? '直达 符合当前条件' : reasons.join('、')}</span>
+                <span>${opt.fastest ? `最快 ${opt.fastest} ` : ''}日均 ${opt.cnt} 班</span>
+              </div>
+            </div>
+          `;
+        };
+
+        if (matchedDirect.length > 0) {
+          sectionsHtml += matchedDirect.map(buildDirectCard).join('');
+        }
+        if (unmatchedDirect.length > 0) {
+          sectionsHtml += `
+            <details class="unmatched-details">
+              <summary>查看其他未达标直达参考（${unmatchedDirect.length} 项）</summary>
+              <div class="unmatched-details-body">
+                ${unmatchedDirect.map(buildDirectCard).join('')}
+              </div>
+            </details>
+          `;
+        }
+      }
+
+      document.getElementById('drawerBody').innerHTML = `
+        ${sectionsHtml}
+        <div class="tiers-box">
+          <strong>出发：</strong>${origin.type === 'city' ? `${origin.city}全市（${origin.indices.length} 站）` : `${STATIONS[origin.primaryIdx].name} (${STATIONS[origin.primaryIdx].code})`}<br/>
+          <strong>到达电报码：</strong>${dest.code}（直达全国 ${dest.outTotal} 站）
+        </div>
+        <button class="goto-plan-btn" id="btnGotoPlan">在「行程方案」中查找行程 →</button>
+        <button class="switch-origin-btn" id="btnSwitchOrigin">切换「${dest.name}」为出发站</button>
+      `;
+      document.querySelectorAll('#drawerTpTabs .tp-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedTransferPlanIdx = Number(btn.dataset.tpidx);
+          renderDrawer(destIdx);
+          renderGlowAndDots();
+        });
+      });
+      bindGotoPlan();
+      document.getElementById('btnSwitchOrigin').addEventListener('click', () => switchOrigin(destIdx, true, true));
+      document.getElementById('detailDrawer').classList.add('open');
+      document.getElementById('drawerBackdrop').classList.add('open');
+      document.body.classList.add('mobile-drawer-open');
+    }
+
+    function closeDrawer(reRender = true) {
+      document.getElementById('detailDrawer').classList.remove('open');
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      document.body.classList.remove('mobile-drawer-open');
+      state.selectedDestIdx = -1;
+      if (reRender) renderAll();
+    }
+
+    // =========================================================================
+    // 7. 全国 3,307 站 + 城市极速模糊搜索
+    // =========================================================================
+    function queryCitiesAndStations(rawQuery) {
+      const q = rawQuery.trim().toLowerCase();
+      const items = [];
+      if (!q) {
+        CITY_LIST.slice(0, 8).forEach(g => {
+          if (g.indices.length >= 2) items.push({ type: 'city', key: 'C:' + g.city, city: g.city, prov: g.prov, cnt: g.indices.length });
+        });
+        STATIONS.slice().sort((a, b) => b.outTotal - a.outTotal).slice(0, 12).forEach(s => {
+          items.push({ type: 'station', key: 'S:' + s.code, idx: s.idx, s });
+        });
+      } else {
+        const cityMatches = [];
+        for (let i = 0; i < CITY_LIST.length; i++) {
+          const g = CITY_LIST[i];
+          if (g.indices.length < 2) continue;
+          let score = 0;
+          if (g.city === q) score = 20000;
+          else if (g.city.startsWith(q)) score = 12000;
+          else if (g.city.includes(q)) score = 4000;
+          if (score > 0) cityMatches.push({ g, score: score + g.totalOut * 0.2 });
+        }
+        cityMatches.sort((a, b) => b.score - a.score);
+        cityMatches.slice(0, 6).forEach(({ g }) => items.push({ type: 'city', key: 'C:' + g.city, city: g.city, prov: g.prov, cnt: g.indices.length }));
+
+        const stMatches = [];
+        for (let i = 0; i < STATIONS.length; i++) {
+          const s = STATIONS[i];
+          let score = 0;
+          if (s.name === q || s.code.toLowerCase() === q) score = 15000;
+          else if (s.name.startsWith(q)) score = 7000;
+          else if (s.city.startsWith(q)) score = 3500;
+          else if (s.name.includes(q)) score = 2200;
+          else if (s.pinyin.startsWith(q)) score = 1600;
+          else if (s.city.includes(q) || s.prov.includes(q) || s.pinyin.includes(q)) score = 800;
+          if (score > 0) stMatches.push({ s, score: score + s.outTotal * 0.5 });
+        }
+        stMatches.sort((a, b) => b.score - a.score);
+        stMatches.slice(0, 18).forEach(({ s }) => items.push({ type: 'station', key: 'S:' + s.code, idx: s.idx, s }));
+      }
+      return items;
+    }
+
+    function renderDropdownHTML(items) {
+      if (items.length === 0) return `<div class="search-item"><span class="search-item-sub">未找到匹配的城市或客运站</span></div>`;
+      return items.map((it, i) => {
+        if (it.type === 'city') {
+          const provSub = it.prov && it.prov !== it.city ? `<span class="search-item-sub">${it.prov}</span>` : '';
+          return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span class="city-badge-dd">全市</span><span>${it.city}（全市 ${it.cnt} 站）</span>${provSub}</div><span class="search-item-cnt">同城全站</span></div>`;
+        }
+        const s = it.s;
+        const area = s.prov ? (s.city && s.city !== s.prov ? `${s.prov} ${s.city}` : s.prov) : (s.city || '');
+        return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span>${s.name}</span><span class="search-item-sub">${area}</span></div><span class="search-item-cnt">直达 ${s.outTotal}</span></div>`;
+      }).join('');
+    }
+
+    const searchInput = document.getElementById('originSearch');
+    const searchDropdown = document.getElementById('searchDropdown');
+    let reachDropdownItems = [];
+
+    function showSearchResults(rawQuery) {
+      reachDropdownItems = queryCitiesAndStations(rawQuery);
+      searchDropdown.innerHTML = renderDropdownHTML(reachDropdownItems);
+      searchDropdown.querySelectorAll('.search-item[data-i]').forEach(el => {
+        el.addEventListener('mousedown', e => {
+          e.preventDefault();
+          const chosen = reachDropdownItems[Number(el.dataset.i)];
+          if (chosen) switchOrigin(chosen.key, true, true);
+        });
+      });
+      searchDropdown.classList.add('open');
+    }
+
+    searchInput.addEventListener('focus', () => { searchInput.select(); showSearchResults(''); });
+    searchInput.addEventListener('input', e => showSearchResults(e.target.value));
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const first = searchDropdown.querySelector('.search-item[data-i]');
+        if (first) first.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      } else if (e.key === 'Escape') {
+        searchDropdown.classList.remove('open');
+        searchInput.value = currentOrigin.label;
+      }
+    });
+    searchInput.addEventListener('blur', () => {
+      setTimeout(() => { searchDropdown.classList.remove('open'); searchInput.value = currentOrigin.label; }, 160);
+    });
+    document.getElementById('clearOriginSearch').addEventListener('click', () => {
+      searchInput.value = ''; searchInput.focus(); showSearchResults('');
+    });
+
+    // =========================================================================
+    // 8. 可达范围控件事件绑定
+    // =========================================================================
+    const timeCustomInput = document.getElementById('timeCustomInput');
+    const priceCustomInput = document.getElementById('priceCustomInput');
+
+    document.getElementById('enableTime').addEventListener('change', e => { state.enableTime = e.target.checked; renderAll(); });
+    timeCustomInput.addEventListener('input', e => {
+      const hrs = parseFloat(e.target.value);
+      if (!isNaN(hrs) && hrs > 0) {
+        state.maxTime = Math.max(1, Math.round(hrs * 60));
+        state.enableTime = true; document.getElementById('enableTime').checked = true; renderAll();
+      }
+    });
+    document.querySelectorAll('#timeChips .rbtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.maxTime = Number(btn.dataset.val); state.enableTime = true;
+        document.getElementById('enableTime').checked = true;
+        timeCustomInput.value = state.maxTime / 60; renderAll();
+      });
+    });
+
+    document.getElementById('enablePrice').addEventListener('change', e => { state.enablePrice = e.target.checked; renderAll(); });
+    priceCustomInput.addEventListener('input', e => {
+      const val = parseFloat(e.target.value);
+      if (!isNaN(val) && val > 0) {
+        state.maxPrice = val; state.enablePrice = true;
+        document.getElementById('enablePrice').checked = true; renderAll();
+      }
+    });
+    document.querySelectorAll('#priceChips .rbtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.maxPrice = Number(btn.dataset.val); state.enablePrice = true;
+        document.getElementById('enablePrice').checked = true;
+        priceCustomInput.value = state.maxPrice; renderAll();
+      });
+    });
+
+    const reachTransferInput = document.getElementById('reachTransferInput');
+    document.querySelectorAll('#reachTransferChips .rbtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.maxTransfers = Number(btn.dataset.val);
+        reachTransferInput.value = state.maxTransfers;
+        renderAll();
+      });
+    });
+    reachTransferInput.addEventListener('input', e => {
+      const v = parseInt(e.target.value, 10);
+      if (!isNaN(v) && v >= 0 && v <= 10) { state.maxTransfers = v; renderAll(); }
+    });
+    document.getElementById('reachAllowCityHop').addEventListener('change', e => {
+      state.allowCityHop = e.target.checked;
+      if (state.maxTransfers > 0) renderAll();
+    });
+
+    document.querySelectorAll('#typeSeg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#typeSeg .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); state.trainType = btn.dataset.type; renderAll();
+      });
+    });
+    document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; renderAll(); });
+    document.getElementById('destFilterInput').addEventListener('input', e => { state.destQuery = e.target.value; state.listLimit = 120; renderResultTable(); });
+    document.getElementById('loadMoreBtn').addEventListener('click', () => { state.listLimit += 120; renderResultTable(); });
+    document.getElementById('closeDrawer').addEventListener('click', () => closeDrawer(true));
+    const drawerBackdropEl = document.getElementById('drawerBackdrop');
+    drawerBackdropEl.addEventListener('click', () => closeDrawer(true));
+    drawerBackdropEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+    function focusReachBounds() {
+      const pts = [[currentOrigin.centerLat, currentOrigin.centerLng]];
+      if (Array.isArray(currentMatched) && currentMatched.length > 0) {
+        for (let i = 0; i < currentMatched.length; i++) {
+          const st = currentMatched[i].station;
+          if (st) pts.push([st.lat, st.lng]);
+        }
+      }
+      if (pts.length >= 2) {
+        map.fitBounds(pts, { padding: [48, 48], maxZoom: 9, animate: true, duration: 0.6 });
+      } else {
+        map.flyTo([currentOrigin.centerLat, currentOrigin.centerLng], 7, { duration: 0.6 });
+      }
+    }
+    function updateFocusBtnLabel() {
+      const lbl = document.getElementById('btnFocusLabel');
+      if (lbl) lbl.textContent = appMode === 'plan' ? '聚焦行程' : '聚焦范围';
+    }
+    document.getElementById('btnFocusView').addEventListener('click', () => {
+      if (appMode === 'plan') {
+        const selPlan = planState.selectedExtraIdx >= 0
+          ? planState.extraDirects[planState.selectedExtraIdx]
+          : planState.plans[planState.selectedPlanIdx];
+        if (selPlan) {
+          renderPlanOnMap(selPlan);
+        } else {
+          const pts = [];
+          resolveEndpointIndices(planState.from).forEach(i => pts.push([STATIONS[i].lat, STATIONS[i].lng]));
+          resolveEndpointIndices(planState.to).forEach(i => pts.push([STATIONS[i].lat, STATIONS[i].lng]));
+          if (pts.length >= 2) map.fitBounds(pts, { padding: [56, 56], animate: true, duration: 0.6 });
+          else if (pts.length === 1) map.flyTo(pts[0], 7, { duration: 0.6 });
+        }
+      } else {
+        focusReachBounds();
+      }
+    });
+
+    // =========================================================================
+    // 9. 最低价多段中转方案引擎（0~10 次中转，支持 站/城 任意组合）
+    // =========================================================================
+    const planState = {
+      from: { type: 'city', city: '上海', label: '上海（全市）' },
+      to: { type: 'city', city: '昆明', label: '昆明（全市）' },
+      maxTransfers: 2,
+      trainType: 'all',
+      allowCityHop: false,
+      plans: [],
+      extraDirects: [],
+      selectedPlanIdx: 0,
+      selectedExtraIdx: -1
+    };
+
+    function resolveEndpointIndices(ep) {
+      if (!ep) return [];
+      if (ep.type === 'station') return [ep.idx];
+      const g = CITY_GROUPS.get(ep.city);
+      return g ? g.indices.slice() : [];
+    }
+
+    function getBestEdgeOption(r, trainType) {
+      let best = null;
+      if ((trainType === 'all' || trainType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
+        best = { bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1], fastest: r[17], cnt: r[16], fareSrc: r[2] };
+      }
+      if ((trainType === 'all' || trainType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
+        const cand = { bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1], fastest: r[12], cnt: r[11], fareSrc: r[2] };
+        if (!best || cand.price < best.price || (cand.price === best.price && cand.time < best.time)) best = cand;
+      }
+      if ((trainType === 'all' || trainType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
+        const cand = { bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1], fastest: r[7], cnt: r[6], fareSrc: r[2] };
+        if (!best || cand.price < best.price || (cand.price === best.price && cand.time < best.time)) best = cand;
+      }
+      return best;
+    }
+
+    function getFastestEdgeOption(r, trainType) {
+      let best = null;
+      if ((trainType === 'all' || trainType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
+        best = { bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1], fastest: r[7], cnt: r[6], fareSrc: r[2] };
+      }
+      if ((trainType === 'all' || trainType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
+        const cand = { bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1], fastest: r[12], cnt: r[11], fareSrc: r[2] };
+        if (!best || cand.time < best.time || (cand.time === best.time && cand.price < best.price)) best = cand;
+      }
+      if ((trainType === 'all' || trainType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
+        const cand = { bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1], fastest: r[17], cnt: r[16], fareSrc: r[2] };
+        if (!best || cand.time < best.time || (cand.time === best.time && cand.price < best.price)) best = cand;
+      }
+      return best;
+    }
+
+    function findCheapestPlans() {
+      const t0 = performance.now();
+      const srcIndices = resolveEndpointIndices(planState.from);
+      const dstIndices = resolveEndpointIndices(planState.to);
+      if (srcIndices.length === 0 || dstIndices.length === 0) return { plans: [], extraDirects: [], directMinPrice: null, ms: 0 };
+
+      const srcSet = new Set(srcIndices), dstSet = new Set(dstIndices);
+      const maxTransfers = Math.max(0, Math.min(10, planState.maxTransfers));
+      const maxLegs = maxTransfers + 1, N = STATIONS.length;
+      const trainType = planState.trainType, allowCityHop = planState.allowCityHop;
+
+      const dpPrice = Array.from({ length: maxLegs + 1 }, () => new Float64Array(N).fill(Infinity));
+      const dpTime = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(0x3fffffff));
+      const prevNode = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(-1));
+      const prevViaCity = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(-1));
+      const prevLeg = Array.from({ length: maxLegs + 1 }, () => new Array(N));
+
+      let active = [];
+      for (const s of srcIndices) { dpPrice[0][s] = 0; dpTime[0][s] = 0; active.push(s); }
+
+      const toDstBest = new Array(N);
+      for (let u = 0; u < N; u++) {
+        const edges = ROUTES_BY_FROM[u];
+        if (!edges) continue;
+        let bestToDst = null;
+        for (let i = 0; i < edges.length; i++) {
+          const r = edges[i], v = r[0];
+          if (!dstSet.has(v)) continue;
+          const opt = getBestEdgeOption(r, trainType);
+          if (!opt) continue;
+          if (!bestToDst || opt.price < bestToDst.opt.price || (opt.price === bestToDst.opt.price && opt.time < bestToDst.opt.time)) bestToDst = { dst: v, opt };
+        }
+        if (bestToDst) toDstBest[u] = bestToDst;
+      }
+
+      for (let k = 1; k <= maxLegs; k++) {
+        const prevP = dpPrice[k - 1], prevT = dpTime[k - 1];
+        const curP = dpPrice[k], curT = dpTime[k], curPrev = prevNode[k], curVia = prevViaCity[k], curLeg = prevLeg[k];
+        const nextActiveSet = new Uint8Array(N), nextActive = [];
+
+        const frontierP = new Float64Array(prevP), frontierT = new Int32Array(prevT);
+        const frontierFrom = new Int32Array(N);
+        for (let i = 0; i < N; i++) frontierFrom[i] = i;
+
+        const expandNodes = active.slice();
+        if (allowCityHop && k >= 2) {
+          const added = new Uint8Array(N);
+          for (const u of active) added[u] = 1;
+          for (const u of active) {
+            if (dstSet.has(u)) continue;
+            const g = CITY_GROUPS.get(STATIONS[u].city);
+            if (!g || g.indices.length < 2) continue;
+            const baseP = prevP[u], baseT = prevT[u] + 45;
+            for (const u2 of g.indices) {
+              if (u2 === u || srcSet.has(u2) || dstSet.has(u2)) continue;
+              if (stationDistKm(u, u2) > MAX_CITY_HOP_KM) continue;
+              if (baseP < frontierP[u2] || (baseP === frontierP[u2] && baseT < frontierT[u2])) {
+                frontierP[u2] = baseP; frontierT[u2] = baseT; frontierFrom[u2] = u;
+                if (!added[u2]) { added[u2] = 1; expandNodes.push(u2); }
+              }
+            }
+          }
+        }
+
+        for (let ai = 0; ai < expandNodes.length; ai++) {
+          const u = expandNodes[ai];
+          if (k > 1 && dstSet.has(u)) continue;
+          const baseP = frontierP[u], baseT = frontierT[u];
+          if (baseP === Infinity) continue;
+          const edges = ROUTES_BY_FROM[u];
+          if (!edges) continue;
+          for (let ei = 0; ei < edges.length; ei++) {
+            const r = edges[ei], v = r[0];
+            if (srcSet.has(v)) continue;
+            const opt = getBestEdgeOption(r, trainType);
+            if (!opt) continue;
+            const np = baseP + opt.price, nt = baseT + opt.time;
+            if (np < curP[v] || (np === curP[v] && nt < curT[v])) {
+              curP[v] = np; curT[v] = nt; curPrev[v] = u;
+              curVia[v] = frontierFrom[u] !== u ? frontierFrom[u] : -1;
+              curLeg[v] = opt;
+              if (!nextActiveSet[v]) { nextActiveSet[v] = 1; nextActive.push(v); }
+            }
+          }
+        }
+        active = nextActive;
+        if (active.length === 0) break;
+      }
+
+      function buildPlanFromDP(k, endNode, extraLastLeg = null) {
+        const legs = [];
+        let cur = endNode;
+        if (extraLastLeg) {
+          legs.push({
+            from: extraLastLeg.from != null ? extraLastLeg.from : endNode,
+            to: extraLastLeg.dst,
+            ...extraLastLeg.opt,
+            cityHopFrom: extraLastLeg.cityHopFrom != null ? extraLastLeg.cityHopFrom : -1
+          });
+        }
+        let step = k;
+        while (step >= 1) {
+          const u = prevNode[step][cur], leg = prevLeg[step][cur], via = prevViaCity[step][cur];
+          if (u < 0 || !leg) return null;
+          legs.push({ from: u, to: cur, ...leg, cityHopFrom: via });
+          cur = via >= 0 ? via : u;
+          step--;
+        }
+        legs.reverse();
+        const visited = new Set([legs[0].from]);
+        let totalPrice = 0, totalTime = 0, totalKm = 0;
+        for (let i = 0; i < legs.length; i++) {
+          const l = legs[i];
+          if (l.cityHopFrom >= 0) { if (visited.has(l.from)) return null; visited.add(l.from); }
+          if (visited.has(l.to)) return null;
+          visited.add(l.to);
+          totalPrice += l.price; totalTime += l.time; totalKm += l.km;
+        }
+        return { legs, transfers: legs.length - 1, totalPrice: Math.round(totalPrice * 10) / 10, totalTime, totalKm, sig: legs.map(l => `${l.from}>${l.to}:${l.bucket}`).join('|') };
+      }
+
+      const planMap = new Map();
+      const addPlan = p => { if (p) { const ex = planMap.get(p.sig); if (!ex || p.totalPrice < ex.totalPrice) planMap.set(p.sig, p); } };
+
+      for (let k = 1; k <= maxLegs; k++) {
+        let bestDst = -1, bestP = Infinity, bestT = Infinity;
+        for (const d of dstIndices) {
+          if (dpPrice[k][d] < bestP || (dpPrice[k][d] === bestP && dpTime[k][d] < bestT)) { bestP = dpPrice[k][d]; bestT = dpTime[k][d]; bestDst = d; }
+        }
+        if (bestDst >= 0) addPlan(buildPlanFromDP(k, bestDst));
+      }
+
+      const directCands = [];
+      let fastestDirect = null;
+      for (const s of srcIndices) {
+        const edges = ROUTES_BY_FROM[s];
+        if (!edges) continue;
+        for (let i = 0; i < edges.length; i++) {
+          const r = edges[i];
+          if (!dstSet.has(r[0])) continue;
+          const opt = getBestEdgeOption(r, trainType);
+          if (!opt) continue;
+          const dp = { legs: [{ from: s, to: r[0], ...opt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(opt.price * 10) / 10, totalTime: opt.time, totalKm: opt.km, sig: `${s}>${r[0]}:${opt.bucket}` };
+          directCands.push(dp);
+          const fOpt = getFastestEdgeOption(r, trainType);
+          if (fOpt) {
+            const fp = { legs: [{ from: s, to: r[0], ...fOpt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(fOpt.price * 10) / 10, totalTime: fOpt.time, totalKm: fOpt.km, sig: `${s}>${r[0]}:${fOpt.bucket}` };
+            if (!fastestDirect || fp.totalTime < fastestDirect.totalTime || (fp.totalTime === fastestDirect.totalTime && fp.totalPrice < fastestDirect.totalPrice)) {
+              fastestDirect = fp;
+            }
+          }
+        }
+      }
+      directCands.sort((a, b) => a.totalPrice - b.totalPrice || a.totalTime - b.totalTime);
+      // Select up to 3 representative directs for the main table, prioritizing distinct departure stations
+      const featuredDirects = [];
+      const usedFrom = new Set();
+      for (let i = 0; i < directCands.length && featuredDirects.length < 3; i++) {
+        const d = directCands[i], fIdx = d.legs[0].from;
+        if (!usedFrom.has(fIdx)) { featuredDirects.push(d); usedFrom.add(fIdx); }
+      }
+      for (let i = 0; i < directCands.length && featuredDirects.length < 3; i++) {
+        if (!featuredDirects.includes(directCands[i])) featuredDirects.push(directCands[i]);
+      }
+      featuredDirects.forEach(addPlan);
+
+      if (maxTransfers >= 1) {
+        const oneStop = [];
+        for (let m = 0; m < N; m++) {
+          if (srcSet.has(m) || dstSet.has(m) || dpPrice[1][m] === Infinity) continue;
+          if (toDstBest[m]) {
+            const price = dpPrice[1][m] + toDstBest[m].opt.price;
+            oneStop.push({ m, hopTo: -1, effPrice: price, price, time: dpTime[1][m] + SAME_STATION_TRANSFER_PENALTY_MIN + toDstBest[m].opt.time });
+          }
+          if (allowCityHop) {
+            const g = CITY_GROUPS.get(STATIONS[m].city);
+            if (g && g.indices.length >= 2) {
+              for (const m2 of g.indices) {
+                if (m2 === m || srcSet.has(m2) || dstSet.has(m2) || !toDstBest[m2]) continue;
+                const dKm = stationDistKm(m, m2);
+                if (dKm > MAX_CITY_HOP_KM) continue;
+                const price = dpPrice[1][m] + toDstBest[m2].opt.price;
+                oneStop.push({ m, hopTo: m2, effPrice: price + dKm * CITY_HOP_PENALTY_PER_KM, price, time: dpTime[1][m] + CITY_HOP_TRANSFER_PENALTY_MIN + toDstBest[m2].opt.time });
+              }
+            }
+          }
+        }
+        oneStop.sort((a, b) => a.effPrice - b.effPrice || a.price - b.price || a.time - b.time);
+        const cityCount = new Map();
+        const cityBestTime = new Map();
+        let addedOneStop = 0;
+        for (let i = 0; i < oneStop.length && addedOneStop < 12; i++) {
+          const item = oneStop[i], m = item.m, c = STATIONS[m].city;
+          const cnt = cityCount.get(c) || 0;
+          if (cnt === 0 && cityCount.size >= 8) continue;
+          if (cnt >= 2) continue;
+          if (cnt === 1 && item.time >= cityBestTime.get(c) - 10) continue;
+          const extra = item.hopTo >= 0
+            ? { from: item.hopTo, dst: toDstBest[item.hopTo].dst, opt: toDstBest[item.hopTo].opt, cityHopFrom: m }
+            : toDstBest[m];
+          const p = buildPlanFromDP(1, m, extra);
+          if (p) {
+            addPlan(p);
+            cityCount.set(c, cnt + 1);
+            cityBestTime.set(c, Math.min(cityBestTime.get(c) ?? Infinity, item.time));
+            addedOneStop++;
+          }
+        }
+      }
+
+      if (maxTransfers >= 2) {
+        const twoStop = [];
+        for (let m2 = 0; m2 < N; m2++) {
+          if (srcSet.has(m2) || dstSet.has(m2) || dpPrice[2][m2] === Infinity) continue;
+          if (toDstBest[m2]) {
+            const price = dpPrice[2][m2] + toDstBest[m2].opt.price;
+            twoStop.push({ m2, hopTo: -1, effPrice: price, price, time: dpTime[2][m2] + SAME_STATION_TRANSFER_PENALTY_MIN + toDstBest[m2].opt.time });
+          }
+          if (allowCityHop) {
+            const g = CITY_GROUPS.get(STATIONS[m2].city);
+            if (g && g.indices.length >= 2) {
+              for (const m3 of g.indices) {
+                if (m3 === m2 || srcSet.has(m3) || dstSet.has(m3) || !toDstBest[m3]) continue;
+                const dKm = stationDistKm(m2, m3);
+                if (dKm > MAX_CITY_HOP_KM) continue;
+                const price = dpPrice[2][m2] + toDstBest[m3].opt.price;
+                twoStop.push({ m2, hopTo: m3, effPrice: price + dKm * CITY_HOP_PENALTY_PER_KM, price, time: dpTime[2][m2] + CITY_HOP_TRANSFER_PENALTY_MIN + toDstBest[m3].opt.time });
+              }
+            }
+          }
+        }
+        twoStop.sort((a, b) => a.effPrice - b.effPrice || a.price - b.price || a.time - b.time);
+        const usedC2 = new Set();
+        for (let i = 0; i < twoStop.length && usedC2.size < 5; i++) {
+          const item = twoStop[i], m2 = item.m2, c = STATIONS[m2].city;
+          if (usedC2.has(c)) continue;
+          const extra = item.hopTo >= 0
+            ? { from: item.hopTo, dst: toDstBest[item.hopTo].dst, opt: toDstBest[item.hopTo].opt, cityHopFrom: m2 }
+            : toDstBest[m2];
+          const p = buildPlanFromDP(2, m2, extra);
+          if (p) { addPlan(p); usedC2.add(c); }
+        }
+      }
+
+      const allPlans = Array.from(planMap.values()).sort((a, b) => a.totalPrice - b.totalPrice || a.transfers - b.transfers || a.totalTime - b.totalTime);
+      const bestDirect = directCands.length > 0 ? directCands[0] : null;
+      const topPlans = allPlans.slice(0, 15);
+      if (bestDirect && !topPlans.some(p => p.sig === bestDirect.sig)) topPlans.push(bestDirect);
+      if (fastestDirect && bestDirect && fastestDirect.sig !== bestDirect.sig && fastestDirect.totalTime <= bestDirect.totalTime - 30 && !topPlans.some(p => p.sig === fastestDirect.sig)) {
+        fastestDirect.isFastestDirect = true;
+        topPlans.push(fastestDirect);
+      }
+
+      const shownSigSet = new Set(topPlans.map(p => p.sig));
+      const extraDirects = directCands.filter(d => !shownSigSet.has(d.sig));
+
+      return { plans: topPlans, extraDirects, directMinPrice: bestDirect ? bestDirect.totalPrice : null, ms: Math.round(performance.now() - t0) };
+    }
+
+    function renderPlanOnMap(plan) {
+      glowRailGroup.clearLayers();
+      planArrowGroup.clearLayers();
+      reachDotsGroup.clearLayers();
+      smartLabelsGroup.clearLayers();
+      activePlanLegCoords = [];
+      if (!plan || !plan.legs.length) return;
+
+      const boundsPts = [];
+      plan.legs.forEach((leg) => {
+        if (leg.cityHopFrom >= 0) {
+          const sA = STATIONS[leg.cityHopFrom], sB = STATIONS[leg.from];
+          L.polyline([[sA.lat, sA.lng], [sB.lat, sB.lng]], { renderer: svgRenderer, color: '#7c3aed', weight: 3, dashArray: '5, 5', opacity: 0.92, interactive: false }).addTo(glowRailGroup);
+        }
+        const coords = traceRailCoords(leg.from, leg.to);
+        coords.forEach(c => boundsPts.push(c));
+        activePlanLegCoords.push(coords);
+        // Thick Amap-style dual-tone navigation polyline (deep azure casing + vivid sky-blue fill)
+        L.polyline(coords, { renderer: svgRenderer, color: '#0077c8', weight: 9.5, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(glowRailGroup);
+        L.polyline(coords, { renderer: svgRenderer, color: '#00b4ff', weight: 6.0, opacity: 1.0, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(glowRailGroup);
+      });
+
+      const makePinSvg = (char, fill, ringColor, size = 34) => {
+        // viewBox 36x48, bullseye center at (18, 39) -> anchored directly at map latlng (0,0)
+        const scale = size / 36;
+        const w = Math.round(36 * scale);
+        const h = Math.round(48 * scale);
+        const ax = Math.round(18 * scale);
+        const ay = Math.round(39 * scale);
+        const fs = size >= 32 ? 13.5 : 13;
+        return `<svg class="nav-pin-svg" width="${w}" height="${h}" viewBox="0 0 36 48" style="transform:translate(-${ax}px,-${ay}px)">` +
+          `<circle cx="18" cy="39" r="6.8" fill="#ffffff" stroke="${ringColor}" stroke-width="2.4"/>` +
+          `<g class="pin-head">` +
+            `<path d="M18 2 C10 2 3.5 8.5 3.5 16.5 C3.5 23.1 7.9 28.6 13.8 30.5 C15.7 31.2 17.1 34.4 18 39 C18.9 34.4 20.3 31.2 22.2 30.5 C28.1 28.6 32.5 23.1 32.5 16.5 C32.5 8.5 26 2 18 2 Z" fill="#ffffff"/>` +
+            `<circle cx="18" cy="16.5" r="11.8" fill="${fill}"/>` +
+            `<text x="18" y="21.2" text-anchor="middle" fill="#ffffff" font-size="${fs}">${char}</text>` +
+          `</g>` +
+          `<circle cx="18" cy="39" r="2.2" fill="${ringColor}"/>` +
+          `</svg>`;
+      };
+
+      const firstSt = STATIONS[plan.legs[0].from];
+      const lastSt = STATIONS[plan.legs[plan.legs.length - 1].to];
+      const startSide = firstSt.lng >= lastSt.lng ? 'right' : 'left';
+      const endSide = firstSt.lng >= lastSt.lng ? 'left' : 'right';
+
+      L.marker([firstSt.lat, firstSt.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="nav-pin-wrap">${makePinSvg('起', '#16a34a', '#16a34a', 34)}<div class="nav-label ${startSide}">${firstSt.name}</div></div>`,
+          iconSize: [0, 0]
+        }),
+        zIndexOffset: 1050, interactive: false
+      }).addTo(smartLabelsGroup);
+
+      for (let i = 0; i < plan.legs.length - 1; i++) {
+        const arrIdx = plan.legs[i].to, nextDepIdx = plan.legs[i + 1].from;
+        const stArr = STATIONS[arrIdx], stDep = STATIONS[nextDepIdx];
+        const isCityHop = arrIdx !== nextDepIdx;
+        const midSide = i % 2 === 0 ? 'right' : 'left';
+        if (isCityHop) {
+          // Arrival station before hop: clean small purple dot + station name only
+          const arrSide = stArr.lng >= stDep.lng ? 'right' : 'left';
+          const depSide = stArr.lng >= stDep.lng ? 'left' : 'right';
+          L.marker([stArr.lat, stArr.lng], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="nav-pin-wrap"><svg class="nav-pin-svg" width="12" height="12" viewBox="0 0 12 12" style="transform:translate(-6px,-6px)"><circle cx="6" cy="6" r="4.2" fill="#ffffff" stroke="#7c3aed" stroke-width="2.2"/></svg><div class="nav-label mid ${arrSide}">${stArr.name}</div></div>`,
+              iconSize: [0, 0]
+            }),
+            zIndexOffset: 970, interactive: false
+          }).addTo(smartLabelsGroup);
+          // Next departure station after hop: purple "换" teardrop pin + station name
+          L.marker([stDep.lat, stDep.lng], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="nav-pin-wrap">${makePinSvg('换', '#7c3aed', '#7c3aed', 28)}<div class="nav-label mid ${depSide}">${stDep.name}</div></div>`,
+              iconSize: [0, 0]
+            }),
+            zIndexOffset: 990, interactive: false
+          }).addTo(smartLabelsGroup);
+        } else {
+          L.marker([stArr.lat, stArr.lng], {
+            icon: L.divIcon({
+              className: '',
+              html: `<div class="nav-pin-wrap">${makePinSvg('转', '#0284c7', '#0284c7', 28)}<div class="nav-label mid ${midSide}">${stArr.name}</div></div>`,
+              iconSize: [0, 0]
+            }),
+            zIndexOffset: 980, interactive: false
+          }).addTo(smartLabelsGroup);
+        }
+      }
+
+      L.marker([lastSt.lat, lastSt.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="nav-pin-wrap">${makePinSvg('终', '#ef4444', '#0f172a', 34)}<div class="nav-label ${endSide}">${lastSt.name}<span class="nav-price">¥${fmtYuan(plan.totalPrice)}</span></div></div>`,
+          iconSize: [0, 0]
+        }),
+        zIndexOffset: 1060, interactive: false
+      }).addTo(smartLabelsGroup);
+
+      if (boundsPts.length >= 2) {
+        map.fitBounds(boundsPts, { padding: [58, 58], animate: false });
+      }
+      renderPlanArrows();
+    }
+
+    function runAndRenderPlans() {
+      document.querySelectorAll('#planTransferChips .rbtn').forEach(c => {
+        c.classList.toggle('active', Number(c.dataset.val) === planState.maxTransfers);
+      });
+      const res = findCheapestPlans();
+      planState.plans = res.plans;
+      planState.extraDirects = res.extraDirects || [];
+      planState.selectedPlanIdx = 0;
+      planState.selectedExtraIdx = -1;
+      document.getElementById('planComputeTime').textContent = `计算 ${res.ms}ms`;
+
+      const cardList = document.getElementById('planCardList');
+      const emptyEl = document.getElementById('planEmpty');
+      const extraWrap = document.getElementById('planExtraDirectsWrap');
+      if (!planState.expandedSigs) planState.expandedSigs = new Set();
+
+      if (res.plans.length === 0) {
+        document.getElementById('planKpiCount').textContent = '0 个';
+        document.getElementById('planKpiDirect').textContent = '-';
+        document.getElementById('planKpiBest').textContent = '-';
+        cardList.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        extraWrap.classList.add('hidden');
+        extraWrap.innerHTML = '';
+        glowRailGroup.clearLayers(); reachDotsGroup.clearLayers(); smartLabelsGroup.clearLayers();
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      const totalCountLabel = planState.extraDirects.length > 0
+        ? `${res.plans.length} + ${planState.extraDirects.length} 直达`
+        : `${res.plans.length} 个`;
+      document.getElementById('planKpiCount').textContent = totalCountLabel;
+      document.getElementById('planKpiDirect').innerHTML = res.directMinPrice != null ? `<span class="yen-sym">¥</span>${fmtYuan(res.directMinPrice)}` : '无直达';
+      document.getElementById('planKpiBest').innerHTML = `<span class="yen-sym">¥</span>${fmtYuan(res.plans[0].totalPrice)}`;
+
+      const legTypeName = (shortLabel) => shortLabel === '普' ? '普速' : (shortLabel === '动' ? '动集' : '高铁');
+
+      function renderOneLegHtml(l, legNum) {
+        const hopStrip = l.cityHopFrom >= 0
+          ? `<div class="pcard-hop-strip">↻ 同城换站：${STATIONS[l.cityHopFrom].name} → ${STATIONS[l.from].name}</div>`
+          : '';
+        return `${hopStrip}
+          <div class="pcard-leg-row">
+            <div class="pcard-leg-left">
+              <span class="pcard-leg-idx">${legNum}程</span>
+              <span class="pcard-leg-type ${l.bucket}">${legTypeName(l.shortLabel)}</span>
+              <span class="pcard-leg-route">${STATIONS[l.from].name}<span class="arr">→</span>${STATIONS[l.to].name}</span>
+            </div>
+            <div class="pcard-leg-right">
+              <span class="pcard-leg-time">${formatTimeZh(l.time)}</span>
+              <span class="pcard-leg-fare">¥${fmtYuan(l.price)}</span>
+            </div>
+          </div>`;
+      }
+
+      function renderPlanCardHtml(p, idx, isExtra) {
+        const saveAmt = (res.directMinPrice != null && p.transfers > 0 && res.directMinPrice > p.totalPrice)
+          ? Math.round((res.directMinPrice - p.totalPrice) * 10) / 10 : 0;
+        const firstSt = STATIONS[p.legs[0].from];
+        const lastSt = STATIONS[p.legs[p.legs.length - 1].to];
+        const originSub = firstSt.city && firstSt.city !== firstSt.name ? firstSt.city : '出发站';
+        const destSub = lastSt.city && lastSt.city !== lastSt.name ? lastSt.city : '到达站';
+        const hasCityHop = p.legs.some(l => l.cityHopFrom >= 0);
+
+        let trackInnerHtml = '';
+        if (p.transfers === 1) {
+          const leg1 = p.legs[0], leg2 = p.legs[1];
+          const isHop = leg2.cityHopFrom >= 0;
+          const viaText = isHop
+            ? `${STATIONS[leg1.to].name}→${STATIONS[leg2.from].name}换`
+            : `${STATIONS[leg1.to].name}站转`;
+          trackInnerHtml = `<span class="pcard-via-pill${isHop ? ' hop' : ''}">${viaText}</span>`;
+        } else if (p.transfers === 2) {
+          const viaNames = p.legs.slice(0, -1).map(l => STATIONS[l.to].name).join('/');
+          const viaText = viaNames.length <= 7 ? `2次中转 ${viaNames}` : '2次中转';
+          trackInnerHtml = `<span class="pcard-via-pill${hasCityHop ? ' hop' : ''}">${viaText}</span>`;
+        } else if (p.transfers >= 3) {
+          trackInnerHtml = `<span class="pcard-via-pill${hasCityHop ? ' hop' : ''}">${p.transfers}次中转</span>`;
+        }
+
+        const metaSubHtml = p.transfers === 0
+          ? `直达 ${p.totalKm} km`
+          : `${p.totalKm} km`;
+
+        let tagHtml = '';
+        if (!isExtra && idx === 0) {
+          tagHtml = saveAmt > 0
+            ? `<div class="pcard-tag best">最低价 省¥${fmtYuan(saveAmt)}</div>`
+            : `<div class="pcard-tag best">最低价</div>`;
+        } else if (p.isFastestDirect) {
+          tagHtml = `<div class="pcard-tag fast">最快直达</div>`;
+        } else if (saveAmt > 0) {
+          tagHtml = `<div class="pcard-tag save">省¥${fmtYuan(saveAmt)}</div>`;
+        } else if (p.transfers === 0) {
+          tagHtml = `<div class="pcard-tag">直达</div>`;
+        } else {
+          tagHtml = `<div class="pcard-tag">${p.transfers}次中转</div>`;
+        }
+
+        let legsHtml = '';
+        if (p.legs.length === 1) {
+          const l = p.legs[0];
+          const realTrain = l.fastest && /^[GDCZTK]\d/.test(l.fastest) ? ` 代表车次 ${l.fastest}` : '';
+          legsHtml = `
+            <div class="pcard-leg-row">
+              <div class="pcard-leg-left">
+                <span class="pcard-leg-idx">直达</span>
+                <span class="pcard-leg-type ${l.bucket}">${legTypeName(l.shortLabel)}</span>
+                <span class="pcard-leg-route" style="color:var(--muted);font-weight:400;">一票直达，无需中转${realTrain}</span>
+              </div>
+              <div class="pcard-leg-right">
+                <span class="pcard-leg-time">${formatTimeZh(l.time)}</span>
+                <span class="pcard-leg-fare">¥${fmtYuan(l.price)}</span>
+              </div>
+            </div>`;
+        } else if (p.legs.length <= 3 || planState.expandedSigs.has(p.sig)) {
+          legsHtml = p.legs.map((l, i) => renderOneLegHtml(l, i + 1)).join('');
+          if (p.legs.length > 3) {
+            legsHtml += `<button type="button" class="pcard-expand-btn" data-toggle-sig="${p.sig}">收起中间行程 ▴</button>`;
+          }
+        } else {
+          const hiddenLegs = p.legs.slice(2, -1);
+          const midStations = hiddenLegs.map(l => STATIONS[l.from].name);
+          const midPreview = midStations.slice(0, 3).join('、') + (midStations.length > 3 ? ' 等' : '');
+          legsHtml =
+            renderOneLegHtml(p.legs[0], 1) +
+            renderOneLegHtml(p.legs[1], 2) +
+            `<button type="button" class="pcard-expand-btn" data-toggle-sig="${p.sig}">展开中间其余 ${hiddenLegs.length} 程（经 ${midPreview}）▾</button>` +
+            renderOneLegHtml(p.legs[p.legs.length - 1], p.legs.length);
+        }
+
+        const isSel = isExtra ? (idx === planState.selectedExtraIdx) : (idx === planState.selectedPlanIdx);
+        const attr = isExtra ? `data-eidx="${idx}"` : `data-pidx="${idx}"`;
+        return `
+          <article class="plan-card${isSel ? ' selected' : ''}" ${attr}>
+            <div class="pcard-hero">
+              <div class="pcard-endpoint origin">
+                <div class="pcard-station">${firstSt.name}</div>
+                <div class="pcard-city">${originSub}</div>
+              </div>
+              <div class="pcard-spine">
+                <div class="pcard-duration">${formatTimeZh(p.totalTime)}</div>
+                <div class="pcard-track">${trackInnerHtml}</div>
+                <div class="pcard-meta-sub">${metaSubHtml}</div>
+              </div>
+              <div class="pcard-endpoint dest">
+                <div class="pcard-station">${lastSt.name}</div>
+                <div class="pcard-city">${destSub}</div>
+              </div>
+              <div class="pcard-price-col">
+                <div class="pcard-price"><span class="pcard-yen">¥</span>${fmtYuan(p.totalPrice)}</div>
+                ${tagHtml}
+              </div>
+            </div>
+            <div class="pcard-legs">${legsHtml}</div>
+          </article>
+        `;
+      }
+
+      function drawPlanRows() {
+        const wasOpen = !!extraWrap.querySelector('details[open]');
+        cardList.innerHTML = res.plans.map((p, idx) => renderPlanCardHtml(p, idx, false)).join('');
+        cardList.querySelectorAll('.pcard-expand-btn[data-toggle-sig]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const sig = btn.dataset.toggleSig;
+            if (planState.expandedSigs.has(sig)) planState.expandedSigs.delete(sig);
+            else planState.expandedSigs.add(sig);
+            drawPlanRows();
+          });
+        });
+        cardList.querySelectorAll('.plan-card[data-pidx]').forEach(card => {
+          card.addEventListener('click', () => {
+            planState.selectedPlanIdx = Number(card.dataset.pidx);
+            planState.selectedExtraIdx = -1;
+            drawPlanRows();
+            renderPlanOnMap(res.plans[planState.selectedPlanIdx]);
+          });
+        });
+
+        if (planState.extraDirects.length > 0) {
+          const uniqFroms = Array.from(new Set(planState.extraDirects.map(d => STATIONS[d.legs[0].from].name)));
+          const preview = uniqFroms.slice(0, 4).join('、') + (uniqFroms.length > 4 ? ' 等' : '');
+          extraWrap.classList.remove('hidden');
+          extraWrap.innerHTML = `
+            <details class="extra-directs-details" ${wasOpen ? 'open' : ''}>
+              <summary>展开其余 ${planState.extraDirects.length} 组同城直达（含 ${preview}）</summary>
+              <div class="plan-card-list">${planState.extraDirects.map((p, idx) => renderPlanCardHtml(p, idx, true)).join('')}</div>
+            </details>
+          `;
+          extraWrap.querySelectorAll('.plan-card[data-eidx]').forEach(card => {
+            card.addEventListener('click', () => {
+              planState.selectedExtraIdx = Number(card.dataset.eidx);
+              planState.selectedPlanIdx = -1;
+              drawPlanRows();
+              renderPlanOnMap(planState.extraDirects[planState.selectedExtraIdx]);
+            });
+          });
+        } else {
+          extraWrap.classList.add('hidden');
+          extraWrap.innerHTML = '';
+        }
+      }
+
+      drawPlanRows();
+      renderPlanOnMap(res.plans[planState.selectedPlanIdx]);
+    }
+
+    function bindPlanEndpointSearch(inputId, dropdownId, clearBtnId, fieldKey) {
+      const inp = document.getElementById(inputId);
+      const dd = document.getElementById(dropdownId);
+      const clr = document.getElementById(clearBtnId);
+      let items = [];
+
+      function renderDD(rawQ) {
+        items = queryCitiesAndStations(rawQ);
+        dd.innerHTML = renderDropdownHTML(items);
+        dd.querySelectorAll('.search-item[data-i]').forEach(el => {
+          el.addEventListener('mousedown', e => {
+            e.preventDefault();
+            const chosen = items[Number(el.dataset.i)];
+            if (!chosen) return;
+            planState[fieldKey] = chosen.type === 'city'
+              ? { type: 'city', city: chosen.city, label: `${chosen.city}（全市）` }
+              : { type: 'station', idx: chosen.idx, label: chosen.s.name };
+            inp.value = planState[fieldKey].label;
+            dd.classList.remove('open');
+            runAndRenderPlans();
+          });
+        });
+        dd.classList.add('open');
+      }
+
+      inp.value = planState[fieldKey].label;
+      inp.addEventListener('focus', () => { inp.select(); renderDD(''); });
+      inp.addEventListener('input', e => renderDD(e.target.value));
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          const first = dd.querySelector('.search-item[data-i]');
+          if (first) first.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        } else if (e.key === 'Escape') {
+          dd.classList.remove('open'); inp.value = planState[fieldKey].label;
+        }
+      });
+      inp.addEventListener('blur', () => { setTimeout(() => { dd.classList.remove('open'); inp.value = planState[fieldKey].label; }, 160); });
+      clr.addEventListener('click', () => { inp.value = ''; inp.focus(); renderDD(''); });
+    }
+
+    bindPlanEndpointSearch('planFromInput', 'planFromDropdown', 'clearPlanFrom', 'from');
+    bindPlanEndpointSearch('planToInput', 'planToDropdown', 'clearPlanTo', 'to');
+
+    document.getElementById('btnSwapPlan').addEventListener('click', () => {
+      const tmp = planState.from; planState.from = planState.to; planState.to = tmp;
+      document.getElementById('planFromInput').value = planState.from.label;
+      document.getElementById('planToInput').value = planState.to.label;
+      runAndRenderPlans();
+    });
+
+    const planTransferInput = document.getElementById('planTransferInput');
+    document.querySelectorAll('#planTransferChips .rbtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        planState.maxTransfers = Number(btn.dataset.val);
+        planTransferInput.value = planState.maxTransfers;
+        runAndRenderPlans();
+      });
+    });
+    planTransferInput.addEventListener('input', e => {
+      const v = parseInt(e.target.value, 10);
+      if (!isNaN(v) && v >= 0 && v <= 10) { planState.maxTransfers = v; runAndRenderPlans(); }
+    });
+
+    document.querySelectorAll('#planTypeSeg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#planTypeSeg .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); planState.trainType = btn.dataset.type; runAndRenderPlans();
+      });
+    });
+    document.getElementById('planAllowCityHop').addEventListener('change', e => { planState.allowCityHop = e.target.checked; runAndRenderPlans(); });
+
+    function switchAppMode(nextMode, forceRender = false) {
+      if (nextMode === appMode && !forceRender) return;
+      appMode = nextMode;
+      document.body.classList.toggle('mode-reach', appMode === 'reach');
+      document.querySelectorAll('#modeTabs .nav-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === appMode));
+      document.getElementById('reachPanel').classList.toggle('hidden', appMode !== 'reach');
+      document.getElementById('planPanel').classList.toggle('hidden', appMode !== 'plan');
+      updateFocusBtnLabel();
+      if (appMode === 'plan') {
+        closeDrawer(false);
+        runAndRenderPlans();
+      } else {
+        renderAll();
+        focusReachBounds();
+      }
+      if (window.matchMedia('(max-width: 900px)').matches && !document.body.classList.contains('mobile-map-collapsed')) {
+        setTimeout(() => {
+          map.invalidateSize();
+          if (appMode === 'reach') focusReachBounds();
+          else if (planState.plans.length > 0) {
+            const activePlan = planState.selectedExtraIdx >= 0
+              ? planState.extraDirects[planState.selectedExtraIdx]
+              : planState.plans[planState.selectedPlanIdx];
+            if (activePlan) renderPlanOnMap(activePlan);
+          }
+        }, 310);
+      }
+    }
+    document.querySelectorAll('#modeTabs .nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => switchAppMode(tab.dataset.mode));
+    });
+
+    // URL 参数直达联动（支持 ?mode=reach&from=上海&maxH=2&maxP=100&maxT=0 或 ?mode=plan&from=哈尔滨&to=贵阳&maxT=2）
+    function resolveQueryEndpoint(raw) {
+      if (!raw) return null;
+      const q = raw.trim().replace(/（全市）|\(全市\)|全市$/g, '').trim();
+      const forceCity = /全市/.test(raw);
+      if (!forceCity) {
+        const byCode = CODE_TO_IDX.get(q.toUpperCase());
+        if (byCode !== undefined) {
+          const st = STATIONS[byCode];
+          return { key: 'S:' + st.code, type: 'station', idx: st.idx, city: st.city, label: st.name };
+        }
+        const exactSt = STATIONS.find(s => s.name === q);
+        if (exactSt && (!CITY_GROUPS.has(q) || q.endsWith('北') || q.endsWith('南') || q.endsWith('东') || q.endsWith('西') || q.endsWith('站'))) {
+          return { key: 'S:' + exactSt.code, type: 'station', idx: exactSt.idx, city: exactSt.city, label: exactSt.name };
+        }
+      }
+      const cityKey = q.replace(/市$/, '');
+      if (CITY_GROUPS.has(cityKey)) {
+        return { key: 'C:' + cityKey, type: 'city', city: cityKey, label: `${cityKey}（全市）` };
+      }
+      const exactSt = STATIONS.find(s => s.name === q || s.name === q.replace(/站$/, ''));
+      if (exactSt) {
+        return { key: 'S:' + exactSt.code, type: 'station', idx: exactSt.idx, city: exactSt.city, label: exactSt.name };
+      }
+      return null;
+    }
+
+    (function applyUrlParams() {
+      const rawQuery = window.location.search.slice(1) || window.location.hash.slice(1);
+      const sp = new URLSearchParams(rawQuery);
+      const lq = (!rawQuery && window.RAIL_LAST_QUERY && typeof window.RAIL_LAST_QUERY === 'object') ? window.RAIL_LAST_QUERY : null;
+      const getParam = (k) => {
+        if (sp.has(k)) return sp.get(k);
+        if (lq && lq[k] !== undefined && lq[k] !== null) return String(lq[k]);
+        return null;
+      };
+      const mode = getParam('mode');
+      const fromEp = resolveQueryEndpoint(getParam('from'));
+      const toEp = resolveQueryEndpoint(getParam('to'));
+      const type = getParam('type');
+      const maxT = getParam('maxT');
+      const cityHop = getParam('cityHop');
+
+      if (mode === 'reach') {
+        if (fromEp) {
+          state.originKey = fromEp.key;
+          currentOrigin = resolveReachOrigin(state.originKey);
+        }
+        const maxH = getParam('maxH');
+        if (maxH !== null && !isNaN(Number(maxH))) {
+          const h = Number(maxH);
+          if (h <= 0) {
+            state.enableTime = false;
+            document.getElementById('enableTime').checked = false;
+          } else {
+            state.enableTime = true;
+            state.maxTime = Math.round(h * 60);
+            document.getElementById('enableTime').checked = true;
+            timeCustomInput.value = h;
+          }
+        }
+        const maxP = getParam('maxP');
+        if (maxP !== null && !isNaN(Number(maxP))) {
+          const p = Number(maxP);
+          if (p <= 0) {
+            state.enablePrice = false;
+            document.getElementById('enablePrice').checked = false;
+          } else {
+            state.enablePrice = true;
+            state.maxPrice = p;
+            document.getElementById('enablePrice').checked = true;
+            priceCustomInput.value = p;
+          }
+        }
+        if (maxT !== null && !isNaN(Number(maxT))) {
+          state.maxTransfers = Math.max(0, Math.min(10, parseInt(maxT, 10)));
+          document.getElementById('reachTransferInput').value = state.maxTransfers;
+        }
+        if (type && ['all', 'hsr', 'emu', 'conv'].includes(type)) {
+          state.trainType = type;
+          document.querySelectorAll('#typeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+        }
+        if (cityHop !== null) {
+          state.allowCityHop = cityHop === '1' || cityHop === 'true';
+          document.getElementById('reachAllowCityHop').checked = state.allowCityHop;
+        }
+        searchInput.value = currentOrigin.label;
+        renderQuickHubs();
+        switchAppMode('reach', true);
+        return;
+      }
+
+      if (fromEp) { planState.from = fromEp; document.getElementById('planFromInput').value = fromEp.label; }
+      if (toEp) { planState.to = toEp; document.getElementById('planToInput').value = toEp.label; }
+      if (maxT !== null && !isNaN(Number(maxT))) {
+        planState.maxTransfers = Math.max(0, Math.min(10, parseInt(maxT, 10)));
+        planTransferInput.value = planState.maxTransfers;
+      }
+      if (type && ['all', 'hsr', 'emu', 'conv'].includes(type)) {
+        planState.trainType = type;
+        document.querySelectorAll('#planTypeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+      }
+      if (cityHop !== null) {
+        planState.allowCityHop = cityHop === '1' || cityHop === 'true';
+        document.getElementById('planAllowCityHop').checked = planState.allowCityHop;
+      }
+      searchInput.value = currentOrigin.label;
+      renderQuickHubs();
+      switchAppMode('plan', true);
+    })();
+
+    // =========================================================================
+    // 10. 手机端地图自动收起 & 微信式用力下拉展开（仅 ≤900px 生效）
+    // =========================================================================
+    (function initMobileMapGesture() {
+      const mq = window.matchMedia('(max-width: 900px)');
+      const pullbar = document.getElementById('mobileMapPullbar');
+      const pullText = document.getElementById('mobileMapPullText');
+      if (!pullbar || !pullText) return;
+
+      const mapPane = document.querySelector('.map-pane');
+      const PULL_THRESHOLD = 72;
+      let lockedUntil = 0;
+      let startY = 0;
+      let currentDy = 0;
+      let trackingPull = false;
+
+      function isCollapsed() {
+        return document.body.classList.contains('mobile-map-collapsed');
+      }
+
+      function resetPullbar() {
+        pullbar.classList.remove('pulling', 'ready');
+        pullbar.style.transition = '';
+        pullbar.style.height = '';
+        pullbar.style.opacity = '';
+        pullText.textContent = '↓ 继续下拉展开地图';
+      }
+
+      function collapseMobileMapSilently() {
+        if (!mq.matches || isCollapsed() || !mapPane) return;
+        const mapH = mapPane.offsetHeight;
+        if (mapH <= 0) return;
+        const nextY = Math.max(0, window.scrollY - mapH);
+        lockedUntil = Date.now() + 260;
+        resetPullbar();
+        // Map is already scrolled completely out of view: collapse instantly with scroll compensation (zero jump)
+        mapPane.style.transition = 'none';
+        document.body.classList.add('mobile-map-collapsed');
+        window.scrollTo({ top: nextY, behavior: 'instant' });
+        requestAnimationFrame(() => { mapPane.style.transition = ''; });
+      }
+
+      function expandMobileMap() {
+        if (!isCollapsed()) return;
+        lockedUntil = Date.now() + 500;
+        resetPullbar();
+        document.body.classList.remove('mobile-map-collapsed');
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        setTimeout(() => {
+          map.invalidateSize();
+          if (appMode === 'plan' && planState.plans.length > 0) {
+            const activePlan = planState.selectedExtraIdx >= 0
+              ? planState.extraDirects[planState.selectedExtraIdx]
+              : planState.plans[planState.selectedPlanIdx];
+            if (activePlan) renderPlanOnMap(activePlan);
+          } else if (appMode === 'reach') {
+            focusReachBounds();
+          }
+        }, 310);
+      }
+
+      window.addEventListener('scroll', () => {
+        if (!mq.matches || Date.now() < lockedUntil || isCollapsed() || !mapPane) return;
+        const mapH = mapPane.offsetHeight;
+        if (mapH > 0 && window.scrollY >= mapH) {
+          collapseMobileMapSilently();
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchstart', (e) => {
+        if (!mq.matches || !isCollapsed() || Date.now() < lockedUntil) return;
+        if (document.body.classList.contains('mobile-drawer-open')) return;
+        if (window.scrollY > 2) return;
+        if (e.target.closest('.search-dropdown.open')) return;
+        if (e.touches.length !== 1) return;
+        startY = e.touches[0].clientY;
+        currentDy = 0;
+        trackingPull = true;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!trackingPull || !mq.matches || !isCollapsed()) return;
+        if (window.scrollY > 2) { trackingPull = false; resetPullbar(); return; }
+        const dy = e.touches[0].clientY - startY;
+        if (dy <= 0) {
+          currentDy = 0;
+          resetPullbar();
+          return;
+        }
+        currentDy = dy;
+        if (dy > 6) {
+          e.preventDefault();
+          const h = Math.min(dy * 0.55, 56);
+          pullbar.classList.add('pulling');
+          pullbar.style.transition = 'none';
+          pullbar.style.height = `${h}px`;
+          pullbar.style.opacity = `${Math.min(dy / 34, 1)}`;
+          if (dy >= PULL_THRESHOLD) {
+            pullbar.classList.add('ready');
+            pullText.textContent = '↑ 释放展开地图';
+          } else {
+            pullbar.classList.remove('ready');
+            pullText.textContent = '↓ 继续下拉展开地图';
+          }
+        }
+      }, { passive: false });
+
+      function endPull() {
+        if (!trackingPull) return;
+        trackingPull = false;
+        const shouldExpand = currentDy >= PULL_THRESHOLD;
+        currentDy = 0;
+        if (shouldExpand) {
+          expandMobileMap();
+        } else {
+          resetPullbar();
+        }
+      }
+      document.addEventListener('touchend', endPull, { passive: true });
+      document.addEventListener('touchcancel', endPull, { passive: true });
+
+      mq.addEventListener('change', (ev) => {
+        if (!ev.matches && isCollapsed()) {
+          document.body.classList.remove('mobile-map-collapsed');
+          setTimeout(() => map.invalidateSize(), 120);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
