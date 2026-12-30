@@ -732,6 +732,48 @@
       padding: 1px 6px; border-radius: 999px;
       white-space: nowrap; flex-shrink: 0;
     }
+    .non-online-tag {
+      font-size: 10.5px; font-weight: 500;
+      color: #94a3b8; background: #f1f5f9;
+      padding: 1px 5px; border-radius: 4px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .search-dd-footer {
+      margin-top: 4px;
+      padding: 8px 10px 4px;
+      border-top: 1px solid #eef2f6;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .non-online-toggle {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 11.5px;
+      font-family: var(--font-sans);
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+      line-height: 1.4;
+    }
+    .non-online-toggle:hover {
+      border-color: #94a3b8;
+      color: #64748b;
+    }
+    .non-online-toggle.active {
+      background: #64748b;
+      border-color: #64748b;
+      color: #ffffff;
+    }
+    .non-online-toggle.active:hover {
+      background: #475569;
+      border-color: #475569;
+      color: #ffffff;
+    }
 
     /* Pill Filter Rules Grid */
     .rules-grid {
@@ -1756,6 +1798,9 @@
     // =========================================================================
     // 1. 解析全国全量数据 (3,297 站 · 479 线 · 239,233 直达对)
     // =========================================================================
+    const EXTRA_NON_ONLINE_CODES = new Set(['CIJ']); // 崇信（12306 官网未收录）
+    let showNonOnline = false;
+
     const STATIONS = window.CHINA_STATIONS.map((s, idx) => ({
       idx,
       code: s[0],
@@ -1767,32 +1812,61 @@
       lng: s[6],
       outTotal: s[7],
       outHsr: s[8],
-      outConv: s[9]
+      outConv: s[9],
+      nonOnline: (!s[2] || EXTRA_NON_ONLINE_CODES.has(s[0]))
     }));
+
+    function isStationEnabled(idx) {
+      const s = STATIONS[idx];
+      return !!s && (showNonOnline || !s.nonOnline);
+    }
 
     const CODE_TO_IDX = new Map();
     const CITY_GROUPS = new Map();
-    STATIONS.forEach(s => {
-      CODE_TO_IDX.set(s.code, s.idx);
-      const cityKey = s.city || s.name;
-      if (!CITY_GROUPS.has(cityKey)) {
-        CITY_GROUPS.set(cityKey, { city: cityKey, prov: s.prov, indices: [], totalOut: 0 });
-      }
-      const g = CITY_GROUPS.get(cityKey);
-      g.indices.push(s.idx);
-      g.totalOut += s.outTotal;
-      if (!g.prov && s.prov) g.prov = s.prov;
-    });
-    const CITY_LIST = Array.from(CITY_GROUPS.values()).sort((a, b) => b.totalOut - a.totalOut);
+    let CITY_LIST = [];
+    STATIONS.forEach(s => { CODE_TO_IDX.set(s.code, s.idx); });
+
+    function rebuildCityGroups() {
+      CITY_GROUPS.clear();
+      STATIONS.forEach(s => {
+        if (!showNonOnline && s.nonOnline) return;
+        const cityKey = s.city || s.name;
+        if (!CITY_GROUPS.has(cityKey)) {
+          CITY_GROUPS.set(cityKey, { city: cityKey, prov: s.prov, indices: [], totalOut: 0 });
+        }
+        const g = CITY_GROUPS.get(cityKey);
+        g.indices.push(s.idx);
+        g.totalOut += s.outTotal;
+        if (!g.prov && s.prov) g.prov = s.prov;
+      });
+      CITY_LIST = Array.from(CITY_GROUPS.values()).sort((a, b) => b.totalOut - a.totalOut);
+    }
+    rebuildCityGroups();
 
     const RAIL_LINES = window.CHINA_RAIL_NET.lines;
     const RAIL_ADJ = window.CHINA_RAIL_NET.adj;
     const ROUTES_BY_FROM = window.CHINA_ROUTES;
 
-    let totalPairs = 0;
-    for (let i = 0; i < ROUTES_BY_FROM.length; i++) totalPairs += ROUTES_BY_FROM[i].length;
-    document.getElementById('dataStats').textContent =
-      `全国 ${STATIONS.length.toLocaleString()} 站  ${RAIL_LINES.length} 线  ${(totalPairs / 10000).toFixed(1)} 万直达`;
+    const ONLINE_STATION_COUNT = STATIONS.filter(s => !s.nonOnline).length;
+    const NON_ONLINE_STATION_COUNT = STATIONS.length - ONLINE_STATION_COUNT;
+
+    function updateDataStats() {
+      let totalPairs = 0;
+      for (let i = 0; i < ROUTES_BY_FROM.length; i++) {
+        if (!isStationEnabled(i)) continue;
+        const adj = ROUTES_BY_FROM[i];
+        if (showNonOnline) totalPairs += adj.length;
+        else {
+          for (let j = 0; j < adj.length; j++) if (isStationEnabled(adj[j][0])) totalPairs++;
+        }
+      }
+      const stLabel = showNonOnline
+        ? `全国 ${STATIONS.length.toLocaleString()} 站（含 ${NON_ONLINE_STATION_COUNT} 非网售）`
+        : `全国 ${ONLINE_STATION_COUNT.toLocaleString()} 站`;
+      document.getElementById('dataStats').textContent =
+        `${stLabel}  ${RAIL_LINES.length} 线  ${(totalPairs / 10000).toFixed(1)} 万直达`;
+    }
+    updateDataStats();
 
     // =========================================================================
     // 2. 初始化地图（瑞士精密底图 + Canvas 高性能线网渲染）
@@ -1902,22 +1976,24 @@
     const bgMajorGroup = L.layerGroup().addTo(map);
     const bgRegionalGroup = L.layerGroup();
     const bgLocalGroup = L.layerGroup();
+    const bgNonOnlineGroup = L.layerGroup();
 
     for (let i = 0; i < STATIONS.length; i++) {
       const s = STATIONS[i];
-      const isMajor = s.outTotal >= 140;
-      const isRegional = !isMajor && s.outTotal >= 45;
-      const targetGroup = isMajor ? bgMajorGroup : (isRegional ? bgRegionalGroup : bgLocalGroup);
+      const isMajor = !s.nonOnline && s.outTotal >= 140;
+      const isRegional = !s.nonOnline && !isMajor && s.outTotal >= 45;
+      const targetGroup = s.nonOnline ? bgNonOnlineGroup : (isMajor ? bgMajorGroup : (isRegional ? bgRegionalGroup : bgLocalGroup));
       const cm = L.circleMarker([s.lat, s.lng], {
         renderer: canvasRenderer,
         radius: isMajor ? 2.6 : (isRegional ? 2.0 : 1.7),
-        color: isMajor ? '#475569' : '#94a3b8',
+        color: s.nonOnline ? '#cbd5e1' : (isMajor ? '#475569' : '#94a3b8'),
         weight: 0.7,
         fillColor: '#ffffff',
         fillOpacity: isMajor ? 0.92 : 0.72
       });
       cm.on('click', () => handleMapStationClick(i));
-      cm.bindTooltip(`${s.name}（${s.city} 直达 ${s.outTotal} 站）`, { direction: 'top', offset: [0, -4] });
+      const tipSuffix = s.nonOnline ? ' 非网售' : '';
+      cm.bindTooltip(`${s.name}${tipSuffix}（${s.city} 直达 ${s.outTotal} 站）`, { direction: 'top', offset: [0, -4] });
       cm.addTo(targetGroup);
     }
 
@@ -1929,14 +2005,21 @@
         if (map.hasLayer(provLabelGroup)) map.removeLayer(provLabelGroup);
         if (!map.hasLayer(bgRegionalGroup)) map.addLayer(bgRegionalGroup);
         if (!map.hasLayer(bgLocalGroup)) map.addLayer(bgLocalGroup);
+        if (showNonOnline) {
+          if (!map.hasLayer(bgNonOnlineGroup)) map.addLayer(bgNonOnlineGroup);
+        } else if (map.hasLayer(bgNonOnlineGroup)) {
+          map.removeLayer(bgNonOnlineGroup);
+        }
       } else if (z >= 6) {
         if (!map.hasLayer(provLabelGroup)) map.addLayer(provLabelGroup);
         if (!map.hasLayer(bgRegionalGroup)) map.addLayer(bgRegionalGroup);
         if (map.hasLayer(bgLocalGroup)) map.removeLayer(bgLocalGroup);
+        if (map.hasLayer(bgNonOnlineGroup)) map.removeLayer(bgNonOnlineGroup);
       } else {
         if (!map.hasLayer(provLabelGroup)) map.addLayer(provLabelGroup);
         if (map.hasLayer(bgRegionalGroup)) map.removeLayer(bgRegionalGroup);
         if (map.hasLayer(bgLocalGroup)) map.removeLayer(bgLocalGroup);
+        if (map.hasLayer(bgNonOnlineGroup)) map.removeLayer(bgNonOnlineGroup);
       }
       renderNationalCityLabels();
     }
@@ -2676,6 +2759,7 @@
         for (let ei = 0; ei < edges.length; ei++) {
           const r = edges[ei];
           const v = r[0];
+          if (!isStationEnabled(v)) continue;
           if (origin.indexSet.has(v)) continue;
           if (excludeCity && STATIONS[v].city === excludeCity) continue;
 
@@ -2821,6 +2905,7 @@
         const fIdx = currentOrigin.primaryIdx;
         const rawRoutes = ROUTES_BY_FROM[fIdx] || [];
         for (let i = 0; i < rawRoutes.length; i++) {
+          if (!isStationEnabled(rawRoutes[i][0])) continue;
           const parsed = parseRoute(rawRoutes[i], fIdx);
           currentRouteMap.set(parsed.toIdx, parsed);
         }
@@ -2828,9 +2913,11 @@
         const originCity = currentOrigin.city;
         for (let si = 0; si < currentOrigin.indices.length; si++) {
           const fIdx = currentOrigin.indices[si];
+          if (!isStationEnabled(fIdx)) continue;
           const rawRoutes = ROUTES_BY_FROM[fIdx] || [];
           for (let i = 0; i < rawRoutes.length; i++) {
             const toIdx = rawRoutes[i][0];
+            if (!isStationEnabled(toIdx)) continue;
             if (STATIONS[toIdx].city === originCity) continue;
             const parsed = parseRoute(rawRoutes[i], fIdx);
             const existing = currentRouteMap.get(toIdx);
@@ -3108,8 +3195,24 @@
     }
 
     // =========================================================================
-    // 7. 全国 3,307 站 + 城市极速模糊搜索
+    // 7. 全国车站 + 城市极速模糊搜索（支持非网售站开关）
     // =========================================================================
+    function toggleNonOnlineMode() {
+      showNonOnline = !showNonOnline;
+      rebuildCityGroups();
+      updateDataStats();
+      updateZoomLayers();
+      if (currentOrigin && currentOrigin.type === 'city') {
+        currentOrigin = resolveReachOrigin(currentOrigin.key);
+      }
+      if (appMode === 'reach') {
+        rebuildReachIndex();
+        renderAll();
+      } else {
+        runAndRenderPlans();
+      }
+    }
+
     function queryCitiesAndStations(rawQuery) {
       const q = rawQuery.trim().toLowerCase();
       const items = [];
@@ -3117,7 +3220,7 @@
         CITY_LIST.slice(0, 8).forEach(g => {
           if (g.indices.length >= 2) items.push({ type: 'city', key: 'C:' + g.city, city: g.city, prov: g.prov, cnt: g.indices.length });
         });
-        STATIONS.slice().sort((a, b) => b.outTotal - a.outTotal).slice(0, 12).forEach(s => {
+        STATIONS.filter(s => showNonOnline || !s.nonOnline).sort((a, b) => b.outTotal - a.outTotal).slice(0, 12).forEach(s => {
           items.push({ type: 'station', key: 'S:' + s.code, idx: s.idx, s });
         });
       } else {
@@ -3137,6 +3240,7 @@
         const stMatches = [];
         for (let i = 0; i < STATIONS.length; i++) {
           const s = STATIONS[i];
+          if (!showNonOnline && s.nonOnline) continue;
           let score = 0;
           if (s.name === q || s.code.toLowerCase() === q) score = 15000;
           else if (s.name.startsWith(q)) score = 7000;
@@ -3153,16 +3257,19 @@
     }
 
     function renderDropdownHTML(items) {
-      if (items.length === 0) return `<div class="search-item"><span class="search-item-sub">未找到匹配的城市或客运站</span></div>`;
-      return items.map((it, i) => {
-        if (it.type === 'city') {
-          const provSub = it.prov && it.prov !== it.city ? `<span class="search-item-sub">${it.prov}</span>` : '';
-          return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span class="city-badge-dd">全市</span><span>${it.city}（全市 ${it.cnt} 站）</span>${provSub}</div><span class="search-item-cnt">同城全站</span></div>`;
-        }
-        const s = it.s;
-        const area = s.prov ? (s.city && s.city !== s.prov ? `${s.prov} ${s.city}` : s.prov) : (s.city || '');
-        return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span>${s.name}</span><span class="search-item-sub">${area}</span></div><span class="search-item-cnt">直达 ${s.outTotal}</span></div>`;
-      }).join('');
+      const listHtml = items.length === 0
+        ? `<div class="search-item"><span class="search-item-sub">未找到匹配的城市或客运站</span></div>`
+        : items.map((it, i) => {
+            if (it.type === 'city') {
+              const provSub = it.prov && it.prov !== it.city ? `<span class="search-item-sub">${it.prov}</span>` : '';
+              return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span class="city-badge-dd">全市</span><span>${it.city}（全市 ${it.cnt} 站）</span>${provSub}</div><span class="search-item-cnt">同城全站</span></div>`;
+            }
+            const s = it.s;
+            const area = s.prov ? (s.city && s.city !== s.prov ? `${s.prov} ${s.city}` : s.prov) : (s.city || '');
+            const nonTag = s.nonOnline ? `<span class="non-online-tag">非网售</span>` : '';
+            return `<div class="search-item" data-i="${i}"><div class="search-item-main"><span>${s.name}</span>${nonTag}<span class="search-item-sub">${area}</span></div><span class="search-item-cnt">直达 ${s.outTotal}</span></div>`;
+          }).join('');
+      return `${listHtml}<div class="search-dd-footer"><button type="button" class="non-online-toggle ${showNonOnline ? 'active' : ''}" data-action="toggle-non-online">显示非网售站</button></div>`;
     }
 
     const searchInput = document.getElementById('originSearch');
@@ -3179,6 +3286,14 @@
           if (chosen) switchOrigin(chosen.key, true, true);
         });
       });
+      const toggleBtn = searchDropdown.querySelector('[data-action="toggle-non-online"]');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('mousedown', e => {
+          e.preventDefault();
+          toggleNonOnlineMode();
+          showSearchResults(rawQuery);
+        });
+      }
       searchDropdown.classList.add('open');
     }
 
@@ -3382,6 +3497,7 @@
 
       const toDstBest = new Array(N);
       for (let u = 0; u < N; u++) {
+        if (!isStationEnabled(u)) continue;
         const edges = ROUTES_BY_FROM[u];
         if (!edges) continue;
         let bestToDst = null;
@@ -3433,6 +3549,7 @@
           if (!edges) continue;
           for (let ei = 0; ei < edges.length; ei++) {
             const r = edges[ei], v = r[0];
+            if (!isStationEnabled(v) && !dstSet.has(v)) continue;
             if (srcSet.has(v)) continue;
             const opt = getBestEdgeOption(r, trainType);
             if (!opt) continue;
@@ -3958,6 +4075,14 @@
             runAndRenderPlans();
           });
         });
+        const toggleBtn = dd.querySelector('[data-action="toggle-non-online"]');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('mousedown', e => {
+            e.preventDefault();
+            toggleNonOnlineMode();
+            renderDD(rawQ);
+          });
+        }
         dd.classList.add('open');
       }
 
