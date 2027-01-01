@@ -2931,9 +2931,6 @@
           const fromSub = currentOrigin.type === 'city' ? ` ${STATIONS[item.bestFromIdx].name}发` : '';
           subLine = `${area}${fromSub}`;
           pillsHtml = item.matchedOptions.map(opt => `<span class="mode-pill ${opt.bucket}">${opt.shortLabel}¥${fmtYuan(opt.minPrice)}</span>`).join('');
-          if (item.unverifiedCombo) {
-            pillsHtml += `<span class="mode-pill unverified" title="该区间有多趟车，离线库仅存最低参考价与最短耗时汇总，可能非同一班次">待核验</span>`;
-          }
           if (item.transferPlan && item.transferPlan.totalPrice < item.minPrice) {
             pillsHtml += `<span class="mode-pill transfer">${item.transferPlan.transfers}转¥${fmtYuan(item.transferPlan.totalPrice)}</span>`;
           }
@@ -3388,9 +3385,7 @@
           const paretoHtml = (opt.pareto && opt.pareto.length > 0)
             ? `<div class="pareto-tiers-list">${opt.pareto.map(pt => `<span class="pareto-tier-chip">${pt[2] ? `${pt[2]} ` : ''}¥${fmtYuan(pt[1])} ${formatTime(pt[0])}</span>`).join('')}</div>`
             : '';
-          const statusLeft = matched
-            ? (unverified ? '直达 汇总满足（多车待核验同车）' : '直达 符合当前条件')
-            : reasons.join('、');
+          const statusLeft = matched ? '直达 符合当前条件' : reasons.join('、');
           return `
             <div class="fare-card ${matched ? 'matched' : 'unmatched'}">
               <div class="fare-head">
