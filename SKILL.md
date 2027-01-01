@@ -3,7 +3,7 @@ name: china-railway-fare-map
 description: >-
   Offline China national railway fare, travel-time reachability, multi-transfer
   route planning engine (3,297 active 12306 passenger stations, 239,233 direct ODs,
-  7,800+ real 12306 fare calibrations, 479 unified HSR & conventional lines), plus
+  10,000+ real 12306 fare calibrations, 479 unified HSR & conventional lines), plus
   optional on-demand live 12306 ticket/schedule verification.
   Use whenever the user asks where they can go by train within a budget and/or time
   limit (e.g., "上海出发100元2小时内能去哪"), asks for recommended or cheapest
@@ -15,7 +15,7 @@ description: >-
 
 # 哐当哐当 · China Railway Fare & Reachability Skill (`kuangchi-rail-planner`)
 
-This skill answers China railway **budget/time reachability** and **multi-transfer route planning** questions using a 100% offline national dataset (updated 2026-12: **3,297 passenger stations**, **239,233 direct OD pairs**, **479 rail lines**, **7,800+ real 12306 fare calibrations**).
+This skill answers China railway **budget/time reachability** and **multi-transfer route planning** questions using a 100% offline national dataset (updated 2026-12: **3,297 passenger stations**, **239,233 direct OD pairs**, **479 rail lines**, **10,000+ real 12306 fare calibrations**).
 
 ## Strict Rules
 

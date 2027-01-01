@@ -1023,6 +1023,29 @@
     .mode-pill.hsr  { color: var(--blue); background: var(--blue-soft); }
     .mode-pill.best { color: var(--teal); background: var(--teal-soft); font-weight: 600; }
     .mode-pill.transfer { color: var(--purple); background: var(--purple-soft); font-weight: 500; }
+    .mode-pill.unverified { color: #92400e; background: #fef3c7; font-weight: 500; }
+    .pcard-honest-note {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.28);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .pareto-tiers-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .pareto-tier-chip {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.045);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
 
     .plan-leg-line {
       font-size: 11.5px;
@@ -1230,6 +1253,139 @@
       margin-right: 1px;
       color: var(--price-red);
     }
+    .pcard-price .pcard-qi {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+    .fare-info-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      margin-left: 3px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      vertical-align: -2px;
+      border-radius: 50%;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .fare-info-btn:hover {
+      color: #475569;
+      background: rgba(148, 163, 184, 0.14);
+    }
+    .fare-info-btn.toolbar {
+      width: 24px;
+      height: 24px;
+      margin-left: 2px;
+      vertical-align: middle;
+    }
+    .fare-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      z-index: 2100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .fare-sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .fare-sheet {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -48%) scale(0.96);
+      width: min(360px, calc(100vw - 32px));
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 20px 18px 16px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      z-index: 2101;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fare-sheet.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .fare-sheet-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 14px;
+    }
+    .fare-sheet-box {
+      background: #f4f7fb;
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 16px;
+    }
+    .fare-sheet-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #334155;
+    }
+    .fare-sheet-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #60a5fa;
+      flex: 0 0 5px;
+      margin-top: 7px;
+    }
+    .fare-sheet-btn {
+      width: 100%;
+      height: 40px;
+      border: none;
+      border-radius: 10px;
+      background: #1677ff;
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .fare-sheet-btn:hover {
+      background: #0958d9;
+    }
+    @media (max-width: 900px) {
+      .fare-sheet {
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: 0;
+        width: 100%;
+        border-radius: 20px 20px 0 0;
+        padding: 22px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+        transform: translateY(100%);
+      }
+      .fare-sheet.open {
+        transform: translateY(0);
+      }
+      .fare-sheet-btn {
+        height: 44px;
+        border-radius: 12px;
+        font-size: 15px;
+      }
+    }
     .pcard-tag {
       display: inline-block;
       font-size: 11px;
@@ -1352,6 +1508,38 @@
     .pcard-expand-btn:hover {
       background: var(--blue-soft);
       border-color: var(--blue);
+    }
+    .plan-more-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 10px 0 4px;
+    }
+    .plan-more-btn {
+      border: 1px dashed #cbd5e1;
+      background: var(--surface);
+      color: var(--blue);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.13s;
+    }
+    .plan-more-btn:hover {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+    }
+    .plan-more-btn.collapse {
+      color: var(--muted);
+      border-style: solid;
+      border-color: var(--line);
+    }
+    .plan-more-btn.collapse:hover {
+      color: var(--text);
+      background: var(--bg);
+      border-color: #cbd5e1;
     }
 
     .empty-state {
@@ -1643,9 +1831,8 @@
             <div class="subtools-row">
               <div class="segmented" id="typeSeg">
                 <button class="seg-btn active" data-type="all">全部</button>
-                <button class="seg-btn" data-type="hsr">高铁</button>
-                <button class="seg-btn" data-type="emu">动集</button>
-                <button class="seg-btn" data-type="conv">普速</button>
+                <button class="seg-btn" data-type="hsr_emu">高铁动车</button>
+                <button class="seg-btn" data-type="conv">仅普速</button>
               </div>
               <select class="sort-select" id="sortSelect">
                 <option value="price">按最低价</option>
@@ -1730,12 +1917,21 @@
               </label>
             </div>
 
-            <div class="subtools-row" style="justify-content:space-between;">
-              <div class="segmented" id="planTypeSeg">
-                <button class="seg-btn active" data-type="all">全部混搭</button>
-                <button class="seg-btn" data-type="conv">仅普速</button>
-                <button class="seg-btn" data-type="emu">仅动集</button>
-                <button class="seg-btn" data-type="hsr">仅高铁</button>
+            <div class="subtools-row" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <div class="segmented" id="planTypeSeg">
+                  <button class="seg-btn active" data-type="all">全部混搭</button>
+                  <button class="seg-btn" data-type="hsr_emu">高铁动车</button>
+                  <button class="seg-btn" data-type="conv">仅普速</button>
+                </div>
+                <div class="segmented" id="planStrategySeg">
+                  <button class="seg-btn active" data-strategy="cheap">最低价</button>
+                  <button class="seg-btn" data-strategy="practical">实用均衡</button>
+                  <button class="seg-btn" data-strategy="fast">最快</button>
+                </div>
+                <button type="button" class="fare-info-btn toolbar" data-fare-info="1" aria-label="票价与耗时说明" title="票价与耗时说明">
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.25"/><path d="M8 4.6v4.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.85" fill="currentColor"/></svg>
+                </button>
               </div>
               <span id="planComputeTime" style="font-family:var(--font-mono); font-size:11px; color:var(--muted);"></span>
             </div>
@@ -1751,7 +1947,7 @@
               <div class="metric-val" id="planKpiDirect">-</div>
             </div>
             <div class="metric-cell">
-              <div class="metric-label">全网最低拼票</div>
+              <div class="metric-label" id="planKpiBestLabel">全网最低拼票</div>
               <div class="metric-val accent" id="planKpiBest">-</div>
             </div>
           </div>
@@ -1784,6 +1980,17 @@
       </div>
       <div class="drawer-body" id="drawerBody"></div>
     </section>
+
+    <!-- Fare & Duration Info Light Sheet (Desktop: centered mini modal; Mobile: Bottom Sheet) -->
+    <div class="fare-sheet-backdrop" id="fareInfoBackdrop"></div>
+    <div class="fare-sheet" id="fareInfoSheet" role="dialog" aria-modal="true" aria-labelledby="fareInfoTitle">
+      <div class="fare-sheet-title" id="fareInfoTitle">票价与耗时说明</div>
+      <div class="fare-sheet-box">
+        <div class="fare-sheet-item"><span class="fare-sheet-dot"></span><span>高铁二等座实行浮动票价，标“起”与区间价为组内参考范围，最低价常含凌晨、冷门时段或停站较多的慢车。</span></div>
+        <div class="fare-sheet-item"><span class="fare-sheet-dot"></span><span>标“最快”为组内最短乘车耗时，与最低价可能分属不同班次，具体时刻与余票请以 12306 为准。</span></div>
+      </div>
+      <button type="button" class="fare-sheet-btn" id="closeFareInfoBtn">知道了</button>
+    </div>
   </div>
 
   <!-- 100% 本地离线库与全国全量铁路数据 -->
@@ -2295,34 +2502,65 @@
     let currentRouteMap = new Map();
     let currentMatchedMap = new Map();
 
+    function getBucketPareto(r, bucket) {
+      if (!r || r.length <= 19 || !r[19] || typeof r[19] !== 'object') return null;
+      const key = bucket === 'hsr' ? 'h' : (bucket === 'emu' ? 'e' : 'c');
+      const arr = r[19][key];
+      return (Array.isArray(arr) && arr.length > 0) ? arr : null;
+    }
+
     function parseRoute(r, fromIdx) {
       const fromName = STATIONS[fromIdx].name;
       const options = [];
       if (r[6] > 0 && r[3] > 0 && r[4] > 0) {
-        options.push({ bucket: 'hsr', label: '高铁/城际 (G/T/K/C)', shortLabel: '高', time: r[3], minPrice: r[4], maxPrice: r[5], cnt: r[6], fastest: r[7], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+        const pareto = getBucketPareto(r, 'hsr');
+        options.push({ bucket: 'hsr', label: '高铁/城际 (G/T/K/C)', shortLabel: '高', time: r[3], minPrice: r[4], maxPrice: r[5], cnt: r[6], fastest: r[7], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18], pareto, sameTrainVerified: pareto ? true : (r[6] <= 1 ? true : null) });
       }
       if (r[11] > 0 && r[8] > 0 && r[9] > 0) {
-        options.push({ bucket: 'emu', label: '动集/市郊 (D/S)', shortLabel: '动', time: r[8], minPrice: r[9], maxPrice: r[10], cnt: r[11], fastest: r[12], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+        const pareto = getBucketPareto(r, 'emu');
+        options.push({ bucket: 'emu', label: '动集/市郊 (D/S)', shortLabel: '动', time: r[8], minPrice: r[9], maxPrice: r[10], cnt: r[11], fastest: r[12], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18], pareto, sameTrainVerified: pareto ? true : (r[11] <= 1 ? true : null) });
       }
       if (r[16] > 0 && r[13] > 0 && r[14] > 0) {
-        options.push({ bucket: 'conv', label: '普速列车 (Z/N/V/Y)', shortLabel: '普', time: r[13], minPrice: r[14], ywPrice: r[15], cnt: r[16], fastest: r[17], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18] });
+        const pareto = getBucketPareto(r, 'conv');
+        options.push({ bucket: 'conv', label: '普速列车 (Z/N/V/Y)', shortLabel: '普', time: r[13], minPrice: r[14], ywPrice: r[15], cnt: r[16], fastest: r[17], fromIdx, fromName, km: r[1], fareSrc: r[2], tiers: r[18], pareto, sameTrainVerified: pareto ? true : (r[16] <= 1 ? true : null) });
       }
       return { toIdx: r[0], km: r[1], fareSrc: r[2], tiers: r[18], options };
     }
 
     function evaluateRoute(parsed) {
-      const allMatched = parsed.options.filter(opt => {
-        if (state.trainType !== 'all' && opt.bucket !== state.trainType) return false;
-        if (state.enableTime && opt.time > state.maxTime) return false;
-        if (state.enablePrice && opt.minPrice > state.maxPrice) return false;
-        return true;
-      });
+      const allMatched = [];
+      for (const opt of parsed.options) {
+        if (state.trainType === 'hsr_emu') {
+          if (opt.bucket !== 'hsr' && opt.bucket !== 'emu') continue;
+        } else if (state.trainType !== 'all' && opt.bucket !== state.trainType) {
+          continue;
+        }
+        if (opt.pareto && opt.pareto.length > 0) {
+          const hits = opt.pareto.filter(pt =>
+            (!state.enableTime || pt[0] <= state.maxTime) &&
+            (!state.enablePrice || pt[1] <= state.maxPrice)
+          );
+          if (hits.length === 0) continue;
+          let best = hits[0];
+          for (let i = 1; i < hits.length; i++) {
+            if (hits[i][1] < best[1] || (hits[i][1] === best[1] && hits[i][0] < best[0])) best = hits[i];
+          }
+          allMatched.push({ ...opt, time: best[0], minPrice: best[1], fastest: best[2] || opt.fastest, sameTrainVerified: true, unverifiedCombo: false });
+        } else {
+          if (state.enableTime && opt.time > state.maxTime) continue;
+          if (state.enablePrice && opt.minPrice > state.maxPrice) continue;
+          const unverifiedCombo = !!(state.enableTime && state.enablePrice && opt.sameTrainVerified !== true);
+          allMatched.push({ ...opt, unverifiedCombo });
+        }
+      }
       if (allMatched.length === 0) return null;
 
       const bestByBucket = new Map();
       let minPrice = Infinity, minTime = Infinity, bestFromIdx = allMatched[0].fromIdx;
       let hasAffordable = false;
+      let hasVerifiedHit = false;
       for (const o of allMatched) {
+        if (!o.unverifiedCombo) hasVerifiedHit = true;
         if (o.minPrice < minPrice || (o.minPrice === minPrice && o.time < minTime)) {
           minPrice = o.minPrice; bestFromIdx = o.fromIdx;
         }
@@ -2335,7 +2573,7 @@
       }
       const bucketOrder = { conv: 0, emu: 1, hsr: 2 };
       const matchedOptions = Array.from(bestByBucket.values()).sort((a, b) => bucketOrder[a.bucket] - bucketOrder[b.bucket]);
-      return { ...parsed, station: STATIONS[parsed.toIdx], matchedOptions, minPrice, minTime, bestFromIdx, hasAffordable };
+      return { ...parsed, station: STATIONS[parsed.toIdx], matchedOptions, minPrice, minTime, bestFromIdx, hasAffordable, unverifiedCombo: !hasVerifiedHit };
     }
 
     function formatTime(min) {
@@ -2632,6 +2870,7 @@
       if (state.enableTime) parts.push(`≤${formatTime(state.maxTime)}`);
       if (state.enablePrice) parts.push(`≤¥${fmtYuan(state.maxPrice)}`);
       if (state.maxTransfers > 0) parts.push(`≤${state.maxTransfers}转`);
+      if (state.trainType === 'hsr_emu') parts.push('高铁动车');
       if (state.trainType === 'hsr') parts.push('仅高铁');
       if (state.trainType === 'emu') parts.push('仅动集');
       if (state.trainType === 'conv') parts.push('仅普速');
@@ -2692,6 +2931,9 @@
           const fromSub = currentOrigin.type === 'city' ? ` ${STATIONS[item.bestFromIdx].name}发` : '';
           subLine = `${area}${fromSub}`;
           pillsHtml = item.matchedOptions.map(opt => `<span class="mode-pill ${opt.bucket}">${opt.shortLabel}¥${fmtYuan(opt.minPrice)}</span>`).join('');
+          if (item.unverifiedCombo) {
+            pillsHtml += `<span class="mode-pill unverified" title="该区间有多趟车，离线库仅存最低参考价与最短耗时汇总，可能非同一班次">待核验</span>`;
+          }
           if (item.transferPlan && item.transferPlan.totalPrice < item.minPrice) {
             pillsHtml += `<span class="mode-pill transfer">${item.transferPlan.transfers}转¥${fmtYuan(item.transferPlan.totalPrice)}</span>`;
           }
@@ -2763,17 +3005,8 @@
           if (origin.indexSet.has(v)) continue;
           if (excludeCity && STATIONS[v].city === excludeCity) continue;
 
-          // Test each matching bucket on this edge
-          const cands = [];
-          if ((tType === 'all' || tType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
-            cands.push({ bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1] });
-          }
-          if ((tType === 'all' || tType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
-            cands.push({ bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1] });
-          }
-          if ((tType === 'all' || tType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
-            cands.push({ bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1] });
-          }
+          // Test each matching bucket (and Pareto tiers when available) on this edge
+          const cands = getMatchingEdgeOptions(r, tType);
 
           for (let ci = 0; ci < cands.length; ci++) {
             const opt = cands[ci];
@@ -3114,25 +3347,50 @@
         const matchedDirect = [];
         const unmatchedDirect = [];
         parsed.options.forEach(opt => {
-          const okType = state.trainType === 'all' || state.trainType === opt.bucket;
-          const okTime = !state.enableTime || opt.time <= state.maxTime;
-          const okPrice = !state.enablePrice || opt.minPrice <= state.maxPrice;
+          const okType = state.trainType === 'all' || (state.trainType === 'hsr_emu' ? (opt.bucket === 'hsr' || opt.bucket === 'emu') : state.trainType === opt.bucket);
+          let okTime = !state.enableTime || opt.time <= state.maxTime;
+          let okPrice = !state.enablePrice || opt.minPrice <= state.maxPrice;
+          let comboUnmatched = false;
+          if (opt.pareto && opt.pareto.length > 0) {
+            const hits = opt.pareto.filter(pt =>
+              (!state.enableTime || pt[0] <= state.maxTime) &&
+              (!state.enablePrice || pt[1] <= state.maxPrice)
+            );
+            if (hits.length === 0) {
+              if (okTime && okPrice) comboUnmatched = true;
+              else {
+                okTime = !state.enableTime || opt.pareto.some(pt => pt[0] <= state.maxTime);
+                okPrice = !state.enablePrice || opt.pareto.some(pt => pt[1] <= state.maxPrice);
+              }
+            }
+          }
           const reasons = [];
-          if (!okTime) reasons.push(`超时(>${formatTime(state.maxTime)})`);
-          if (!okPrice) reasons.push(`超预算(>¥${fmtYuan(state.maxPrice)})`);
+          if (comboUnmatched) reasons.push('无同车同时满足预算与耗时');
+          else {
+            if (!okTime) reasons.push(`超时(>${formatTime(state.maxTime)})`);
+            if (!okPrice) reasons.push(`超预算(>¥${fmtYuan(state.maxPrice)})`);
+          }
           if (!okType) reasons.push('车型已过滤');
-          const rec = { opt, matched: okType && okTime && okPrice, reasons };
+          const unverified = !comboUnmatched && okType && okTime && okPrice && state.enableTime && state.enablePrice && opt.sameTrainVerified !== true;
+          const rec = { opt, matched: okType && okTime && okPrice && !comboUnmatched, reasons, unverified };
           if (rec.matched) matchedDirect.push(rec);
           else unmatchedDirect.push(rec);
         });
         matchedDirect.sort((a, b) => a.opt.minPrice - b.opt.minPrice || a.opt.time - b.opt.time);
         unmatchedDirect.sort((a, b) => a.opt.minPrice - b.opt.minPrice || a.opt.time - b.opt.time);
 
-        const buildDirectCard = ({ opt, matched, reasons }) => {
+        const buildDirectCard = ({ opt, matched, reasons, unverified }) => {
+          const hasSpread = opt.bucket !== 'conv' && opt.maxPrice && opt.maxPrice > opt.minPrice;
           const seatsHtml = opt.bucket === 'conv'
             ? `<span class="seat-chip">硬座<strong>¥${fmtYuan(opt.minPrice)}</strong></span>${opt.ywPrice > 0 ? `<span class="seat-chip">硬卧<strong>¥${fmtYuan(opt.ywPrice)}</strong></span>` : ''}`
-            : `<span class="seat-chip">二等座<strong>${opt.maxPrice && opt.maxPrice > opt.minPrice ? `¥${fmtYuan(opt.minPrice)} ~ ¥${fmtYuan(opt.maxPrice)}` : `¥${fmtYuan(opt.minPrice)}`}</strong></span>`;
+            : `<span class="seat-chip">二等座<strong>${hasSpread ? `¥${fmtYuan(opt.minPrice)} ~ ¥${fmtYuan(opt.maxPrice)}` : `¥${fmtYuan(opt.minPrice)}`}</strong></span>`;
           const fromBadge = origin.type === 'city' ? ` <span class="mode-pill">${opt.fromName}发</span>` : '';
+          const paretoHtml = (opt.pareto && opt.pareto.length > 0)
+            ? `<div class="pareto-tiers-list">${opt.pareto.map(pt => `<span class="pareto-tier-chip">${pt[2] ? `${pt[2]} ` : ''}¥${fmtYuan(pt[1])} ${formatTime(pt[0])}</span>`).join('')}</div>`
+            : '';
+          const statusLeft = matched
+            ? (unverified ? '直达 汇总满足（多车待核验同车）' : '直达 符合当前条件')
+            : reasons.join('、');
           return `
             <div class="fare-card ${matched ? 'matched' : 'unmatched'}">
               <div class="fare-head">
@@ -3140,8 +3398,9 @@
                 <span class="fare-duration">最快 ${formatTime(opt.time)}</span>
               </div>
               <div class="fare-seats">${seatsHtml}</div>
+              ${paretoHtml}
               <div class="fare-status">
-                <span>${matched ? '直达 符合当前条件' : reasons.join('、')}</span>
+                <span>${statusLeft}</span>
                 <span>${opt.fastest ? `最快 ${opt.fastest} ` : ''}日均 ${opt.cnt} 班</span>
               </div>
             </div>
@@ -3380,6 +3639,28 @@
     document.getElementById('destFilterInput').addEventListener('input', e => { state.destQuery = e.target.value; state.listLimit = 120; renderResultTable(); });
     document.getElementById('loadMoreBtn').addEventListener('click', () => { state.listLimit += 120; renderResultTable(); });
     document.getElementById('closeDrawer').addEventListener('click', () => closeDrawer(true));
+    const fareInfoSheet = document.getElementById('fareInfoSheet');
+    const fareInfoBackdrop = document.getElementById('fareInfoBackdrop');
+    function openFareInfoSheet() {
+      fareInfoBackdrop.classList.add('open');
+      fareInfoSheet.classList.add('open');
+    }
+    function closeFareInfoSheet() {
+      fareInfoBackdrop.classList.remove('open');
+      fareInfoSheet.classList.remove('open');
+    }
+    document.getElementById('closeFareInfoBtn').addEventListener('click', closeFareInfoSheet);
+    fareInfoBackdrop.addEventListener('click', closeFareInfoSheet);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && fareInfoSheet.classList.contains('open')) closeFareInfoSheet();
+    });
+    document.addEventListener('click', e => {
+      const btn = e.target.closest && e.target.closest('[data-fare-info]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openFareInfoSheet();
+    }, true);
     const drawerBackdropEl = document.getElementById('drawerBackdrop');
     drawerBackdropEl.addEventListener('click', () => closeDrawer(true));
     drawerBackdropEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
@@ -3433,7 +3714,8 @@
       plans: [],
       extraDirects: [],
       selectedPlanIdx: 0,
-      selectedExtraIdx: -1
+      selectedExtraIdx: -1,
+      strategy: 'cheap'
     };
 
     function resolveEndpointIndices(ep) {
@@ -3443,80 +3725,133 @@
       return g ? g.indices.slice() : [];
     }
 
-    function getBestEdgeOption(r, trainType) {
-      let best = null;
+    function getMatchingEdgeOptions(r, trainType) {
+      const opts = [];
+      const pushBucket = (bucket, shortLabel, time, minP, maxP, cnt, fastest) => {
+        const pareto = getBucketPareto(r, bucket);
+        if (pareto && pareto.length > 0) {
+          for (let i = 0; i < pareto.length; i++) {
+            const pt = pareto[i];
+            opts.push({
+              bucket, shortLabel,
+              price: pt[1], maxPrice: maxP || pt[1], time: pt[0],
+              km: r[1], fastest: pt[2] || fastest, cnt, fareSrc: r[2],
+              sameTrainVerified: true
+            });
+          }
+        } else {
+          opts.push({
+            bucket, shortLabel,
+            price: minP, maxPrice: maxP || minP, time,
+            km: r[1], fastest, cnt, fareSrc: r[2],
+            sameTrainVerified: cnt <= 1 ? true : null
+          });
+        }
+      };
       if ((trainType === 'all' || trainType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
-        best = { bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1], fastest: r[17], cnt: r[16], fareSrc: r[2] };
+        pushBucket('conv', '普', r[13], r[14], r[14], r[16], r[17]);
       }
-      if ((trainType === 'all' || trainType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
-        const cand = { bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1], fastest: r[12], cnt: r[11], fareSrc: r[2] };
-        if (!best || cand.price < best.price || (cand.price === best.price && cand.time < best.time)) best = cand;
+      if ((trainType === 'all' || trainType === 'emu' || trainType === 'hsr_emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
+        pushBucket('emu', '动', r[8], r[9], r[10], r[11], r[12]);
       }
-      if ((trainType === 'all' || trainType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
-        const cand = { bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1], fastest: r[7], cnt: r[6], fareSrc: r[2] };
+      if ((trainType === 'all' || trainType === 'hsr' || trainType === 'hsr_emu') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
+        pushBucket('hsr', '高', r[3], r[4], r[5], r[6], r[7]);
+      }
+      return opts;
+    }
+
+    function getBestEdgeOption(r, trainType) {
+      const opts = getMatchingEdgeOptions(r, trainType);
+      let best = null;
+      for (let i = 0; i < opts.length; i++) {
+        const cand = opts[i];
         if (!best || cand.price < best.price || (cand.price === best.price && cand.time < best.time)) best = cand;
       }
       return best;
     }
 
     function getFastestEdgeOption(r, trainType) {
+      const opts = getMatchingEdgeOptions(r, trainType);
       let best = null;
-      if ((trainType === 'all' || trainType === 'hsr') && r[6] > 0 && r[3] > 0 && r[4] > 0) {
-        best = { bucket: 'hsr', shortLabel: '高', price: r[4], time: r[3], km: r[1], fastest: r[7], cnt: r[6], fareSrc: r[2] };
-      }
-      if ((trainType === 'all' || trainType === 'emu') && r[11] > 0 && r[8] > 0 && r[9] > 0) {
-        const cand = { bucket: 'emu', shortLabel: '动', price: r[9], time: r[8], km: r[1], fastest: r[12], cnt: r[11], fareSrc: r[2] };
-        if (!best || cand.time < best.time || (cand.time === best.time && cand.price < best.price)) best = cand;
-      }
-      if ((trainType === 'all' || trainType === 'conv') && r[16] > 0 && r[13] > 0 && r[14] > 0) {
-        const cand = { bucket: 'conv', shortLabel: '普', price: r[14], time: r[13], km: r[1], fastest: r[17], cnt: r[16], fareSrc: r[2] };
+      for (let i = 0; i < opts.length; i++) {
+        const cand = opts[i];
         if (!best || cand.time < best.time || (cand.time === best.time && cand.price < best.price)) best = cand;
       }
       return best;
+    }
+
+    function evalPlanScore(price, time, transfers, cityHops, convTime, strategy) {
+      if (strategy === 'fast') {
+        return time + transfers * 60 + cityHops * 50 + price * 0.08;
+      }
+      if (strategy === 'practical') {
+        const effHours = (time + transfers * 55 + cityHops * 55) / 60;
+        const convFatigue = Math.max(0, (convTime - 600) / 60) * 18;
+        return price + 30 * effHours + transfers * 45 + cityHops * 35 + convFatigue;
+      }
+      return price + time * 1e-5 + transfers * 1e-3;
+    }
+
+    function scorePlanObj(p, strategy) {
+      let convTime = 0, cityHops = 0;
+      for (let i = 0; i < p.legs.length; i++) {
+        if (p.legs[i].bucket === 'conv') convTime += p.legs[i].time;
+        if (p.legs[i].cityHopFrom >= 0) cityHops++;
+      }
+      return evalPlanScore(p.totalPrice, p.totalTime, p.transfers, cityHops, convTime, strategy);
     }
 
     function findCheapestPlans() {
       const t0 = performance.now();
       const srcIndices = resolveEndpointIndices(planState.from);
       const dstIndices = resolveEndpointIndices(planState.to);
-      if (srcIndices.length === 0 || dstIndices.length === 0) return { plans: [], extraDirects: [], directMinPrice: null, ms: 0 };
+      if (srcIndices.length === 0 || dstIndices.length === 0) return { plans: [], morePlans: [], extraDirects: [], directMinPrice: null, ms: 0 };
 
       const srcSet = new Set(srcIndices), dstSet = new Set(dstIndices);
       const maxTransfers = Math.max(0, Math.min(10, planState.maxTransfers));
       const maxLegs = maxTransfers + 1, N = STATIONS.length;
       const trainType = planState.trainType, allowCityHop = planState.allowCityHop;
+      const strategy = planState.strategy || 'cheap';
 
+      const dpScore = Array.from({ length: maxLegs + 1 }, () => new Float64Array(N).fill(Infinity));
       const dpPrice = Array.from({ length: maxLegs + 1 }, () => new Float64Array(N).fill(Infinity));
       const dpTime = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(0x3fffffff));
+      const dpConvT = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N));
+      const dpHops = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N));
       const prevNode = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(-1));
       const prevViaCity = Array.from({ length: maxLegs + 1 }, () => new Int32Array(N).fill(-1));
       const prevLeg = Array.from({ length: maxLegs + 1 }, () => new Array(N));
 
       let active = [];
-      for (const s of srcIndices) { dpPrice[0][s] = 0; dpTime[0][s] = 0; active.push(s); }
+      for (const s of srcIndices) { dpScore[0][s] = 0; dpPrice[0][s] = 0; dpTime[0][s] = 0; active.push(s); }
 
       const toDstBest = new Array(N);
       for (let u = 0; u < N; u++) {
         if (!isStationEnabled(u)) continue;
         const edges = ROUTES_BY_FROM[u];
         if (!edges) continue;
-        let bestToDst = null;
+        let bestToDst = null, bestToScore = Infinity;
         for (let i = 0; i < edges.length; i++) {
           const r = edges[i], v = r[0];
           if (!dstSet.has(v)) continue;
-          const opt = getBestEdgeOption(r, trainType);
-          if (!opt) continue;
-          if (!bestToDst || opt.price < bestToDst.opt.price || (opt.price === bestToDst.opt.price && opt.time < bestToDst.opt.time)) bestToDst = { dst: v, opt };
+          const opts = strategy === 'cheap' ? (getBestEdgeOption(r, trainType) ? [getBestEdgeOption(r, trainType)] : []) : getMatchingEdgeOptions(r, trainType);
+          for (let oi = 0; oi < opts.length; oi++) {
+            const opt = opts[oi];
+            const sc = evalPlanScore(opt.price, opt.time, 0, 0, opt.bucket === 'conv' ? opt.time : 0, strategy);
+            if (!bestToDst || sc < bestToScore) { bestToDst = { dst: v, opt }; bestToScore = sc; }
+          }
         }
         if (bestToDst) toDstBest[u] = bestToDst;
       }
 
       for (let k = 1; k <= maxLegs; k++) {
-        const prevP = dpPrice[k - 1], prevT = dpTime[k - 1];
-        const curP = dpPrice[k], curT = dpTime[k], curPrev = prevNode[k], curVia = prevViaCity[k], curLeg = prevLeg[k];
+        const prevS = dpScore[k - 1], prevP = dpPrice[k - 1], prevT = dpTime[k - 1], prevCT = dpConvT[k - 1], prevH = dpHops[k - 1];
+        const curS = dpScore[k], curP = dpPrice[k], curT = dpTime[k], curCT = dpConvT[k], curH = dpHops[k];
+        const curPrev = prevNode[k], curVia = prevViaCity[k], curLeg = prevLeg[k];
         const nextActiveSet = new Uint8Array(N), nextActive = [];
 
-        const frontierP = new Float64Array(prevP), frontierT = new Int32Array(prevT);
+        const frontierS = new Float64Array(prevS), frontierP = new Float64Array(prevP), frontierT = new Int32Array(prevT);
+        const frontierCT = new Int32Array(prevCT), frontierH = new Int32Array(prevH);
         const frontierFrom = new Int32Array(N);
         for (let i = 0; i < N; i++) frontierFrom[i] = i;
 
@@ -3528,12 +3863,14 @@
             if (dstSet.has(u)) continue;
             const g = CITY_GROUPS.get(STATIONS[u].city);
             if (!g || g.indices.length < 2) continue;
-            const baseP = prevP[u], baseT = prevT[u] + 45;
+            const baseP = prevP[u], baseT = prevT[u] + 45, baseCT = prevCT[u], baseH = prevH[u] + 1;
+            const baseS = evalPlanScore(baseP, baseT, k - 2, baseH, baseCT, strategy);
             for (const u2 of g.indices) {
               if (u2 === u || srcSet.has(u2) || dstSet.has(u2)) continue;
               if (stationDistKm(u, u2) > MAX_CITY_HOP_KM) continue;
-              if (baseP < frontierP[u2] || (baseP === frontierP[u2] && baseT < frontierT[u2])) {
-                frontierP[u2] = baseP; frontierT[u2] = baseT; frontierFrom[u2] = u;
+              if (baseS < frontierS[u2]) {
+                frontierS[u2] = baseS; frontierP[u2] = baseP; frontierT[u2] = baseT;
+                frontierCT[u2] = baseCT; frontierH[u2] = baseH; frontierFrom[u2] = u;
                 if (!added[u2]) { added[u2] = 1; expandNodes.push(u2); }
               }
             }
@@ -3543,7 +3880,7 @@
         for (let ai = 0; ai < expandNodes.length; ai++) {
           const u = expandNodes[ai];
           if (k > 1 && dstSet.has(u)) continue;
-          const baseP = frontierP[u], baseT = frontierT[u];
+          const baseP = frontierP[u], baseT = frontierT[u], baseCT = frontierCT[u], baseH = frontierH[u];
           if (baseP === Infinity) continue;
           const edges = ROUTES_BY_FROM[u];
           if (!edges) continue;
@@ -3551,14 +3888,19 @@
             const r = edges[ei], v = r[0];
             if (!isStationEnabled(v) && !dstSet.has(v)) continue;
             if (srcSet.has(v)) continue;
-            const opt = getBestEdgeOption(r, trainType);
-            if (!opt) continue;
-            const np = baseP + opt.price, nt = baseT + opt.time;
-            if (np < curP[v] || (np === curP[v] && nt < curT[v])) {
-              curP[v] = np; curT[v] = nt; curPrev[v] = u;
-              curVia[v] = frontierFrom[u] !== u ? frontierFrom[u] : -1;
-              curLeg[v] = opt;
-              if (!nextActiveSet[v]) { nextActiveSet[v] = 1; nextActive.push(v); }
+            const opts = strategy === 'cheap' ? (getBestEdgeOption(r, trainType) ? [getBestEdgeOption(r, trainType)] : []) : getMatchingEdgeOptions(r, trainType);
+            for (let oi = 0; oi < opts.length; oi++) {
+              const opt = opts[oi];
+              const np = baseP + opt.price, nt = baseT + opt.time;
+              const nct = baseCT + (opt.bucket === 'conv' ? opt.time : 0);
+              const ns = evalPlanScore(np, nt, k - 1, baseH, nct, strategy);
+              if (ns < curS[v]) {
+                curS[v] = ns; curP[v] = np; curT[v] = nt; curCT[v] = nct; curH[v] = baseH;
+                curPrev[v] = u;
+                curVia[v] = frontierFrom[u] !== u ? frontierFrom[u] : -1;
+                curLeg[v] = opt;
+                if (!nextActiveSet[v]) { nextActiveSet[v] = 1; nextActive.push(v); }
+              }
             }
           }
         }
@@ -3595,16 +3937,21 @@
           visited.add(l.to);
           totalPrice += l.price; totalTime += l.time; totalKm += l.km;
         }
-        return { legs, transfers: legs.length - 1, totalPrice: Math.round(totalPrice * 10) / 10, totalTime, totalKm, sig: legs.map(l => `${l.from}>${l.to}:${l.bucket}`).join('|') };
+        return { legs, transfers: legs.length - 1, totalPrice: Math.round(totalPrice * 10) / 10, totalTime, totalKm, sig: legs.map(l => `${l.from}>${l.to}:${l.bucket}:${l.price}:${l.time}`).join('|') };
       }
 
       const planMap = new Map();
-      const addPlan = p => { if (p) { const ex = planMap.get(p.sig); if (!ex || p.totalPrice < ex.totalPrice) planMap.set(p.sig, p); } };
+      const addPlan = p => {
+        if (!p) return;
+        p.score = scorePlanObj(p, strategy);
+        const ex = planMap.get(p.sig);
+        if (!ex || p.score < ex.score) planMap.set(p.sig, p);
+      };
 
       for (let k = 1; k <= maxLegs; k++) {
-        let bestDst = -1, bestP = Infinity, bestT = Infinity;
+        let bestDst = -1, bestS = Infinity;
         for (const d of dstIndices) {
-          if (dpPrice[k][d] < bestP || (dpPrice[k][d] === bestP && dpTime[k][d] < bestT)) { bestP = dpPrice[k][d]; bestT = dpTime[k][d]; bestDst = d; }
+          if (dpScore[k][d] < bestS) { bestS = dpScore[k][d]; bestDst = d; }
         }
         if (bestDst >= 0) addPlan(buildPlanFromDP(k, bestDst));
       }
@@ -3619,11 +3966,11 @@
           if (!dstSet.has(r[0])) continue;
           const opt = getBestEdgeOption(r, trainType);
           if (!opt) continue;
-          const dp = { legs: [{ from: s, to: r[0], ...opt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(opt.price * 10) / 10, totalTime: opt.time, totalKm: opt.km, sig: `${s}>${r[0]}:${opt.bucket}` };
+          const dp = { legs: [{ from: s, to: r[0], ...opt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(opt.price * 10) / 10, totalTime: opt.time, totalKm: opt.km, sig: `${s}>${r[0]}:${opt.bucket}:${opt.price}:${opt.time}` };
           directCands.push(dp);
           const fOpt = getFastestEdgeOption(r, trainType);
           if (fOpt) {
-            const fp = { legs: [{ from: s, to: r[0], ...fOpt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(fOpt.price * 10) / 10, totalTime: fOpt.time, totalKm: fOpt.km, sig: `${s}>${r[0]}:${fOpt.bucket}` };
+            const fp = { legs: [{ from: s, to: r[0], ...fOpt, cityHopFrom: -1 }], transfers: 0, totalPrice: Math.round(fOpt.price * 10) / 10, totalTime: fOpt.time, totalKm: fOpt.km, sig: `${s}>${r[0]}:${fOpt.bucket}:${fOpt.price}:${fOpt.time}` };
             if (!fastestDirect || fp.totalTime < fastestDirect.totalTime || (fp.totalTime === fastestDirect.totalTime && fp.totalPrice < fastestDirect.totalPrice)) {
               fastestDirect = fp;
             }
@@ -3649,7 +3996,10 @@
           if (srcSet.has(m) || dstSet.has(m) || dpPrice[1][m] === Infinity) continue;
           if (toDstBest[m]) {
             const price = dpPrice[1][m] + toDstBest[m].opt.price;
-            oneStop.push({ m, hopTo: -1, effPrice: price, price, time: dpTime[1][m] + SAME_STATION_TRANSFER_PENALTY_MIN + toDstBest[m].opt.time });
+            const pureT = dpTime[1][m] + toDstBest[m].opt.time;
+            const convT = dpConvT[1][m] + (toDstBest[m].opt.bucket === 'conv' ? toDstBest[m].opt.time : 0);
+            const effScore = evalPlanScore(price, pureT, 1, 0, convT, strategy);
+            oneStop.push({ m, hopTo: -1, effPrice: effScore, price, time: pureT + SAME_STATION_TRANSFER_PENALTY_MIN });
           }
           if (allowCityHop) {
             const g = CITY_GROUPS.get(STATIONS[m].city);
@@ -3659,7 +4009,10 @@
                 const dKm = stationDistKm(m, m2);
                 if (dKm > MAX_CITY_HOP_KM) continue;
                 const price = dpPrice[1][m] + toDstBest[m2].opt.price;
-                oneStop.push({ m, hopTo: m2, effPrice: price + dKm * CITY_HOP_PENALTY_PER_KM, price, time: dpTime[1][m] + CITY_HOP_TRANSFER_PENALTY_MIN + toDstBest[m2].opt.time });
+                const pureT = dpTime[1][m] + toDstBest[m2].opt.time;
+                const convT = dpConvT[1][m] + (toDstBest[m2].opt.bucket === 'conv' ? toDstBest[m2].opt.time : 0);
+                const effScore = evalPlanScore(price, pureT, 1, 1, convT, strategy) + (strategy === 'cheap' ? dKm * CITY_HOP_PENALTY_PER_KM : 0);
+                oneStop.push({ m, hopTo: m2, effPrice: effScore, price, time: pureT + CITY_HOP_TRANSFER_PENALTY_MIN });
               }
             }
           }
@@ -3693,7 +4046,10 @@
           if (srcSet.has(m2) || dstSet.has(m2) || dpPrice[2][m2] === Infinity) continue;
           if (toDstBest[m2]) {
             const price = dpPrice[2][m2] + toDstBest[m2].opt.price;
-            twoStop.push({ m2, hopTo: -1, effPrice: price, price, time: dpTime[2][m2] + SAME_STATION_TRANSFER_PENALTY_MIN + toDstBest[m2].opt.time });
+            const pureT = dpTime[2][m2] + toDstBest[m2].opt.time;
+            const convT = dpConvT[2][m2] + (toDstBest[m2].opt.bucket === 'conv' ? toDstBest[m2].opt.time : 0);
+            const effScore = evalPlanScore(price, pureT, 2, dpHops[2][m2], convT, strategy);
+            twoStop.push({ m2, hopTo: -1, effPrice: effScore, price, time: pureT + SAME_STATION_TRANSFER_PENALTY_MIN });
           }
           if (allowCityHop) {
             const g = CITY_GROUPS.get(STATIONS[m2].city);
@@ -3703,7 +4059,10 @@
                 const dKm = stationDistKm(m2, m3);
                 if (dKm > MAX_CITY_HOP_KM) continue;
                 const price = dpPrice[2][m2] + toDstBest[m3].opt.price;
-                twoStop.push({ m2, hopTo: m3, effPrice: price + dKm * CITY_HOP_PENALTY_PER_KM, price, time: dpTime[2][m2] + CITY_HOP_TRANSFER_PENALTY_MIN + toDstBest[m3].opt.time });
+                const pureT = dpTime[2][m2] + toDstBest[m3].opt.time;
+                const convT = dpConvT[2][m2] + (toDstBest[m3].opt.bucket === 'conv' ? toDstBest[m3].opt.time : 0);
+                const effScore = evalPlanScore(price, pureT, 2, dpHops[2][m2] + 1, convT, strategy) + (strategy === 'cheap' ? dKm * CITY_HOP_PENALTY_PER_KM : 0);
+                twoStop.push({ m2, hopTo: m3, effPrice: effScore, price, time: pureT + CITY_HOP_TRANSFER_PENALTY_MIN });
               }
             }
           }
@@ -3721,7 +4080,8 @@
         }
       }
 
-      const allPlans = Array.from(planMap.values()).sort((a, b) => a.totalPrice - b.totalPrice || a.transfers - b.transfers || a.totalTime - b.totalTime);
+      if (fastestDirect && strategy !== 'cheap') addPlan(fastestDirect);
+      const allPlans = Array.from(planMap.values()).sort((a, b) => a.score - b.score || a.totalPrice - b.totalPrice || a.totalTime - b.totalTime);
       const bestDirect = directCands.length > 0 ? directCands[0] : null;
       const topPlans = allPlans.slice(0, 15);
       if (bestDirect && !topPlans.some(p => p.sig === bestDirect.sig)) topPlans.push(bestDirect);
@@ -3733,7 +4093,122 @@
       const shownSigSet = new Set(topPlans.map(p => p.sig));
       const extraDirects = directCands.filter(d => !shownSigSet.has(d.sig));
 
-      return { plans: topPlans, extraDirects, directMinPrice: bestDirect ? bestDirect.totalPrice : null, ms: Math.round(performance.now() - t0) };
+      // Build pruned backup plans pool (1,000-OD benchmarked: city-tuple dedup + +15%p/+12%t backup band + faster>=15m Pareto + cap 20)
+      const morePlans = [];
+      if (maxTransfers >= 1 && topPlans.length > 0) {
+        const rawBackups = new Map();
+        const addBackup = p => {
+          if (!p || shownSigSet.has(p.sig)) return;
+          const ex = rawBackups.get(p.sig);
+          if (!ex || p.totalPrice < ex.totalPrice) rawBackups.set(p.sig, p);
+        };
+        // Remaining 1-transfer & 2-transfer plans already in planMap
+        for (let i = 15; i < allPlans.length; i++) addBackup(allPlans[i]);
+
+        // Additional 1-transfer candidates
+        if (maxTransfers >= 1) {
+          const oneExtra = [];
+          for (let m = 0; m < N; m++) {
+            if (srcSet.has(m) || dstSet.has(m) || dpPrice[1][m] === Infinity || !toDstBest[m]) continue;
+            oneExtra.push({ m, price: dpPrice[1][m] + toDstBest[m].opt.price, time: dpTime[1][m] + toDstBest[m].opt.time });
+          }
+          oneExtra.sort((a, b) => a.price - b.price || a.time - b.time);
+          for (let i = 0; i < Math.min(oneExtra.length, 40); i++) {
+            const m = oneExtra[i].m;
+            addBackup(buildPlanFromDP(1, m, toDstBest[m]));
+          }
+        }
+
+        // Additional 2-transfer candidates (enumerating alternative first-transfer hubs m1 -> m2 -> dst)
+        if (maxTransfers >= 2) {
+          const m1Cands = [];
+          for (let m1 = 0; m1 < N; m1++) {
+            if (srcSet.has(m1) || dstSet.has(m1) || dpPrice[1][m1] === Infinity) continue;
+            m1Cands.push({ m1, p1: dpPrice[1][m1], t1: dpTime[1][m1] });
+          }
+          m1Cands.sort((a, b) => a.p1 - b.p1 || a.t1 - b.t1);
+          const m2Cands = [];
+          for (let m2 = 0; m2 < N; m2++) {
+            if (srcSet.has(m2) || dstSet.has(m2) || !toDstBest[m2]) continue;
+            m2Cands.push({ m2, p3: toDstBest[m2].opt.price, t3: toDstBest[m2].opt.time });
+          }
+          m2Cands.sort((a, b) => a.p3 - b.p3 || a.t3 - b.t3);
+          const m2Set = new Map();
+          for (let j = 0; j < Math.min(m2Cands.length, 45); j++) m2Set.set(m2Cands[j].m2, toDstBest[m2Cands[j].m2]);
+          const m1Limit = Math.min(m1Cands.length, 45);
+          for (let i = 0; i < m1Limit; i++) {
+            const m1 = m1Cands[i].m1;
+            const edges = ROUTES_BY_FROM[m1];
+            if (!edges) continue;
+            const leg1U = prevNode[1][m1], leg1Opt = prevLeg[1][m1];
+            if (leg1U < 0 || !leg1Opt) continue;
+            for (let ei = 0; ei < edges.length; ei++) {
+              const r = edges[ei], m2 = r[0];
+              if (m2 === m1 || srcSet.has(m2) || !m2Set.has(m2)) continue;
+              const opt2 = getBestEdgeOption(r, trainType);
+              if (!opt2) continue;
+              const toDst = m2Set.get(m2);
+              if (toDst.dst === leg1U || toDst.dst === m1) continue;
+              const legs = [
+                { from: leg1U, to: m1, ...leg1Opt, cityHopFrom: -1 },
+                { from: m1, to: m2, ...opt2, cityHopFrom: -1 },
+                { from: m2, to: toDst.dst, ...toDst.opt, cityHopFrom: -1 }
+              ];
+              const sig = legs.map(l => `${l.from}>${l.to}:${l.bucket}`).join('|');
+              if (shownSigSet.has(sig) || rawBackups.has(sig)) continue;
+              const totalPrice = Math.round((leg1Opt.price + opt2.price + toDst.opt.price) * 10) / 10;
+              const totalTime = leg1Opt.time + opt2.time + toDst.opt.time;
+              const totalKm = leg1Opt.km + opt2.km + toDst.opt.km;
+              rawBackups.set(sig, { legs, transfers: 2, totalPrice, totalTime, totalKm, sig });
+            }
+          }
+        }
+
+        const sortedBackups = Array.from(rawBackups.values()).map(p => { p.score = scorePlanObj(p, strategy); return p; })
+          .sort((a, b) => a.score - b.score || a.totalPrice - b.totalPrice || a.totalTime - b.totalTime);
+        const minP = topPlans[0].totalPrice;
+        const minPTime = topPlans[0].totalTime;
+        const topScore = topPlans[0].score;
+        let bestTimeSoFar = Math.min(...topPlans.map(p => p.totalTime));
+
+        // Count distinct second-transfer cities to avoid choking branch terminals (e.g. 蒙自)
+        const distinctC2 = new Set();
+        sortedBackups.forEach(p => { if (p.transfers === 2) distinctC2.add(STATIONS[p.legs[1].to].city); });
+        const c2Max = distinctC2.size <= 2 ? 6 : 3;
+
+        const seenCityCombo = new Set();
+        topPlans.forEach(p => {
+          if (p.transfers >= 1) seenCityCombo.add(p.legs.slice(0, -1).map(l => STATIONS[l.to].city).join('>'));
+        });
+        const c1Count = new Map(), c2Count = new Map();
+
+        for (let i = 0; i < sortedBackups.length && morePlans.length < 20; i++) {
+          const p = sortedBackups[i];
+          const ckey = p.legs.slice(0, -1).map(l => STATIONS[l.to].city).join('>');
+          if (seenCityCombo.has(ckey)) continue;
+          let keep = false;
+          let isFasterFrontier = false;
+          if (strategy === 'cheap') {
+            isFasterFrontier = (p.totalTime <= bestTimeSoFar - 15) && (p.totalPrice <= minP * 2.2);
+            const isCheapBackup = (p.totalPrice <= minP * 1.15) && (p.totalTime <= minPTime * 1.12);
+            keep = isFasterFrontier || isCheapBackup;
+          } else {
+            keep = p.score <= topScore * 1.18;
+          }
+          if (!keep) continue;
+          if (!isFasterFrontier && p.transfers === 2) {
+            const c1 = STATIONS[p.legs[0].to].city, c2 = STATIONS[p.legs[1].to].city;
+            if ((c1Count.get(c1) || 0) >= 2 || (c2Count.get(c2) || 0) >= c2Max) continue;
+            c1Count.set(c1, (c1Count.get(c1) || 0) + 1);
+            c2Count.set(c2, (c2Count.get(c2) || 0) + 1);
+          }
+          seenCityCombo.add(ckey);
+          morePlans.push(p);
+          if (p.totalTime < bestTimeSoFar) bestTimeSoFar = p.totalTime;
+        }
+      }
+
+      return { plans: topPlans, morePlans, extraDirects, directMinPrice: bestDirect ? bestDirect.totalPrice : null, ms: Math.round(performance.now() - t0) };
     }
 
     function renderPlanOnMap(plan) {
@@ -3850,8 +4325,11 @@
       });
       const res = findCheapestPlans();
       planState.plans = res.plans;
+      planState.morePlans = res.morePlans || [];
+      planState.moreShownCount = 0;
       planState.extraDirects = res.extraDirects || [];
       planState.selectedPlanIdx = 0;
+      planState.selectedMoreIdx = -1;
       planState.selectedExtraIdx = -1;
       document.getElementById('planComputeTime').textContent = `计算 ${res.ms}ms`;
 
@@ -3878,9 +4356,20 @@
         : `${res.plans.length} 个`;
       document.getElementById('planKpiCount').textContent = totalCountLabel;
       document.getElementById('planKpiDirect').innerHTML = res.directMinPrice != null ? `<span class="yen-sym">¥</span>${fmtYuan(res.directMinPrice)}` : '无直达';
+      const kpiLabelEl = document.getElementById('planKpiBestLabel');
+      if (kpiLabelEl) {
+        kpiLabelEl.textContent = planState.strategy === 'fast' ? '最快方案价' : (planState.strategy === 'practical' ? '实用首选价' : '全网最低拼票');
+      }
       document.getElementById('planKpiBest').innerHTML = `<span class="yen-sym">¥</span>${fmtYuan(res.plans[0].totalPrice)}`;
 
       const legTypeName = (shortLabel) => shortLabel === '普' ? '普速' : (shortLabel === '动' ? '动集' : '高铁');
+
+      function fmtLegFare(l) {
+        if (l.sameTrainVerified !== true && l.maxPrice && l.maxPrice > l.price) {
+          return `¥${fmtYuan(l.price)}–${fmtYuan(l.maxPrice)}`;
+        }
+        return `¥${fmtYuan(l.price)}`;
+      }
 
       function renderOneLegHtml(l, legNum) {
         const hopStrip = l.cityHopFrom >= 0
@@ -3895,12 +4384,14 @@
             </div>
             <div class="pcard-leg-right">
               <span class="pcard-leg-time">${formatTimeZh(l.time)}</span>
-              <span class="pcard-leg-fare">¥${fmtYuan(l.price)}</span>
+              <span class="pcard-leg-fare">${fmtLegFare(l)}</span>
             </div>
           </div>`;
       }
 
-      function renderPlanCardHtml(p, idx, isExtra) {
+      function renderPlanCardHtml(p, idx, kind) {
+        const isExtra = kind === 'extra';
+        const isMore = kind === 'more';
         const saveAmt = (res.directMinPrice != null && p.transfers > 0 && res.directMinPrice > p.totalPrice)
           ? Math.round((res.directMinPrice - p.totalPrice) * 10) / 10 : 0;
         const firstSt = STATIONS[p.legs[0].from];
@@ -3930,10 +4421,18 @@
           : `${p.totalKm} km`;
 
         let tagHtml = '';
-        if (!isExtra && idx === 0) {
-          tagHtml = saveAmt > 0
-            ? `<div class="pcard-tag best">最低价 省¥${fmtYuan(saveAmt)}</div>`
-            : `<div class="pcard-tag best">最低价</div>`;
+        if (!isExtra && !isMore && idx === 0) {
+          if (planState.strategy === 'fast') {
+            tagHtml = `<div class="pcard-tag fast">最快首选</div>`;
+          } else if (planState.strategy === 'practical') {
+            tagHtml = saveAmt > 0
+              ? `<div class="pcard-tag best">实用首选 省¥${fmtYuan(saveAmt)}</div>`
+              : `<div class="pcard-tag fast">实用首选</div>`;
+          } else {
+            tagHtml = saveAmt > 0
+              ? `<div class="pcard-tag best">最低价 省¥${fmtYuan(saveAmt)}</div>`
+              : `<div class="pcard-tag best">最低价</div>`;
+          }
         } else if (p.isFastestDirect) {
           tagHtml = `<div class="pcard-tag fast">最快直达</div>`;
         } else if (saveAmt > 0) {
@@ -3947,7 +4446,9 @@
         let legsHtml = '';
         if (p.legs.length === 1) {
           const l = p.legs[0];
-          const realTrain = l.fastest && /^[GDCZTK]\d/.test(l.fastest) ? ` 代表车次 ${l.fastest}` : '';
+          const realTrain = l.fastest && /^[GDCZTKVNYX]\d/.test(l.fastest)
+            ? (l.sameTrainVerified === true ? ` 车次 ${l.fastest}` : ` 最快车次 ${l.fastest}`)
+            : '';
           legsHtml = `
             <div class="pcard-leg-row">
               <div class="pcard-leg-left">
@@ -3957,7 +4458,7 @@
               </div>
               <div class="pcard-leg-right">
                 <span class="pcard-leg-time">${formatTimeZh(l.time)}</span>
-                <span class="pcard-leg-fare">¥${fmtYuan(l.price)}</span>
+                <span class="pcard-leg-fare">${fmtLegFare(l)}</span>
               </div>
             </div>`;
         } else if (p.legs.length <= 3 || planState.expandedSigs.has(p.sig)) {
@@ -3975,9 +4476,14 @@
             `<button type="button" class="pcard-expand-btn" data-toggle-sig="${p.sig}">展开中间其余 ${hiddenLegs.length} 程（经 ${midPreview}）▾</button>` +
             renderOneLegHtml(p.legs[p.legs.length - 1], p.legs.length);
         }
+        const hasUnverifiedSpread = p.legs.some(l => l.sameTrainVerified !== true && l.maxPrice && l.maxPrice > l.price);
+        const priceSuffixHtml = hasUnverifiedSpread ? `<span class="pcard-qi">起</span>` : '';
+        const durationLabel = hasUnverifiedSpread ? `最快 ${formatTimeZh(p.totalTime)}` : formatTimeZh(p.totalTime);
 
-        const isSel = isExtra ? (idx === planState.selectedExtraIdx) : (idx === planState.selectedPlanIdx);
-        const attr = isExtra ? `data-eidx="${idx}"` : `data-pidx="${idx}"`;
+        const isSel = isExtra
+          ? (idx === planState.selectedExtraIdx)
+          : (isMore ? (idx === planState.selectedMoreIdx) : (idx === planState.selectedPlanIdx));
+        const attr = isExtra ? `data-eidx="${idx}"` : (isMore ? `data-midx="${idx}"` : `data-pidx="${idx}"`);
         return `
           <article class="plan-card${isSel ? ' selected' : ''}" ${attr}>
             <div class="pcard-hero">
@@ -3986,7 +4492,7 @@
                 <div class="pcard-city">${originSub}</div>
               </div>
               <div class="pcard-spine">
-                <div class="pcard-duration">${formatTimeZh(p.totalTime)}</div>
+                <div class="pcard-duration">${durationLabel}</div>
                 <div class="pcard-track">${trackInnerHtml}</div>
                 <div class="pcard-meta-sub">${metaSubHtml}</div>
               </div>
@@ -3995,7 +4501,7 @@
                 <div class="pcard-city">${destSub}</div>
               </div>
               <div class="pcard-price-col">
-                <div class="pcard-price"><span class="pcard-yen">¥</span>${fmtYuan(p.totalPrice)}</div>
+                <div class="pcard-price"><span class="pcard-yen">¥</span>${fmtYuan(p.totalPrice)}${priceSuffixHtml}</div>
                 ${tagHtml}
               </div>
             </div>
@@ -4006,7 +4512,43 @@
 
       function drawPlanRows() {
         const wasOpen = !!extraWrap.querySelector('details[open]');
-        cardList.innerHTML = res.plans.map((p, idx) => renderPlanCardHtml(p, idx, false)).join('');
+        const visibleMore = planState.morePlans.slice(0, planState.moreShownCount);
+        const remainingMore = planState.morePlans.length - planState.moreShownCount;
+        let moreBarHtml = '';
+        if (planState.morePlans.length > 0) {
+          const expandBtn = remainingMore > 0
+            ? `<button type="button" class="plan-more-btn" id="btnExpandMorePlans">展开更多备选方案（还有 ${remainingMore} 条） ▾</button>`
+            : '';
+          const collapseBtn = planState.moreShownCount > 0
+            ? `<button type="button" class="plan-more-btn collapse" id="btnCollapseMorePlans">收起备选 ▴</button>`
+            : '';
+          moreBarHtml = `<div class="plan-more-bar">${expandBtn}${collapseBtn}</div>`;
+        }
+        cardList.innerHTML =
+          res.plans.map((p, idx) => renderPlanCardHtml(p, idx, 'main')).join('') +
+          visibleMore.map((p, idx) => renderPlanCardHtml(p, idx, 'more')).join('') +
+          moreBarHtml;
+
+        const btnExp = document.getElementById('btnExpandMorePlans');
+        if (btnExp) {
+          btnExp.addEventListener('click', () => {
+            planState.moreShownCount = Math.min(planState.morePlans.length, planState.moreShownCount + 10);
+            drawPlanRows();
+          });
+        }
+        const btnCol = document.getElementById('btnCollapseMorePlans');
+        if (btnCol) {
+          btnCol.addEventListener('click', () => {
+            planState.moreShownCount = 0;
+            if (planState.selectedMoreIdx >= 0) {
+              planState.selectedMoreIdx = -1;
+              planState.selectedPlanIdx = 0;
+              renderPlanOnMap(res.plans[0]);
+            }
+            drawPlanRows();
+          });
+        }
+
         cardList.querySelectorAll('.pcard-expand-btn[data-toggle-sig]').forEach(btn => {
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -4019,9 +4561,19 @@
         cardList.querySelectorAll('.plan-card[data-pidx]').forEach(card => {
           card.addEventListener('click', () => {
             planState.selectedPlanIdx = Number(card.dataset.pidx);
+            planState.selectedMoreIdx = -1;
             planState.selectedExtraIdx = -1;
             drawPlanRows();
             renderPlanOnMap(res.plans[planState.selectedPlanIdx]);
+          });
+        });
+        cardList.querySelectorAll('.plan-card[data-midx]').forEach(card => {
+          card.addEventListener('click', () => {
+            planState.selectedMoreIdx = Number(card.dataset.midx);
+            planState.selectedPlanIdx = -1;
+            planState.selectedExtraIdx = -1;
+            drawPlanRows();
+            renderPlanOnMap(planState.morePlans[planState.selectedMoreIdx]);
           });
         });
 
@@ -4032,13 +4584,14 @@
           extraWrap.innerHTML = `
             <details class="extra-directs-details" ${wasOpen ? 'open' : ''}>
               <summary>展开其余 ${planState.extraDirects.length} 组同城直达（含 ${preview}）</summary>
-              <div class="plan-card-list">${planState.extraDirects.map((p, idx) => renderPlanCardHtml(p, idx, true)).join('')}</div>
+              <div class="plan-card-list">${planState.extraDirects.map((p, idx) => renderPlanCardHtml(p, idx, 'extra')).join('')}</div>
             </details>
           `;
           extraWrap.querySelectorAll('.plan-card[data-eidx]').forEach(card => {
             card.addEventListener('click', () => {
               planState.selectedExtraIdx = Number(card.dataset.eidx);
               planState.selectedPlanIdx = -1;
+              planState.selectedMoreIdx = -1;
               drawPlanRows();
               renderPlanOnMap(planState.extraDirects[planState.selectedExtraIdx]);
             });
@@ -4128,6 +4681,12 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('#planTypeSeg .seg-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active'); planState.trainType = btn.dataset.type; runAndRenderPlans();
+      });
+    });
+    document.querySelectorAll('#planStrategySeg .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#planStrategySeg .seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); planState.strategy = btn.dataset.strategy; runAndRenderPlans();
       });
     });
     document.getElementById('planAllowCityHop').addEventListener('change', e => { planState.allowCityHop = e.target.checked; runAndRenderPlans(); });

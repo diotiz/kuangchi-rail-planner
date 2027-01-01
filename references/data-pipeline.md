@@ -18,6 +18,7 @@ Each entry `r` has 19 elements:
 - `r[8..12]`: **EMU / Suburban (`emu`)** — `[minTimeMin, minPrice, maxPrice, trainCount, fastestTrainNo]`
 - `r[13..17]`: **Conventional (`conv`)** — `[minTimeMin, hardSeatMinPrice, hardSleeperPrice, trainCount, fastestTrainNo]`
 - `r[18]`: `tiers` (compact train tier tag)
+- `r[19]` *(optional)*: **Pareto Frontier Tiers** — compact object `{"h"?: [[timeMin, price, trainNo], ...], "e"?: [...], "c"?: [...]}` present only on 12306 per-train calibrated multi-train buckets where cheapest and fastest trains differ (or explicitly verified). Ordered by ascending price / descending time; adjacent tiers are strictly non-dominated. When absent, multi-train buckets (`cnt > 1`) represent bucket aggregates (`same_train_verified: null`).
 
 ---
 
@@ -37,6 +38,7 @@ For non-calibrated ODs (`fareSrc == 0`), the bundle builder applies 5 regional a
 3. **Qiongzhou Strait Ferry (Hainan ↔ Mainland conventional)**: +¥43 ferry fee added to hard seat and hard sleeper.
 4. **Xinjiang Lanxin HSR (within Xinjiang)**: `× 0.80` (~0.31 RMB/km).
 5. **Guang-Zhu Intercity (`广州` ↔ `珠海 / 中山 / 江门`)**: `× 1.25`.
+6. **Guangdong HSR (calibrated from 963 live 12306 samples, 2026-12)**: intra-province uncalibrated HSR `× 1.30` (excluding already-scaled Guang-Zhu), Guangdong ↔ other mainland provinces uncalibrated HSR `× 1.09`.
 
 ---
 

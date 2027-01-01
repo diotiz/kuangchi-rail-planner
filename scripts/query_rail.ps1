@@ -17,7 +17,7 @@ param(
     [double]$MaxPrice = 0,
     [double]$MaxHours = 0,
     [int]$MaxTransfers = -1,
-    [ValidateSet("all", "hsr", "emu", "conv")]
+    [ValidateSet("all", "hsr", "emu", "hsr_emu", "conv")]
     [string]$TrainType = "all",
     [switch]$AllowCityHop,
     [switch]$NoProbeTransfer,
@@ -62,12 +62,20 @@ public class ChinaRailEngine
         public int OutTotal;
     }
 
+    public class ParetoTier
+    {
+        public int TimeMin;
+        public double Price;
+        public string Train;
+    }
+
     public class EdgeOpt
     {
         public string Bucket, Label, Fastest;
         public int TimeMin, Cnt, Km;
         public double Price, MaxPrice, YwPrice;
         public bool Calibrated;
+        public bool? SameTrainVerified;
     }
 
     public class RouteRec
@@ -77,6 +85,7 @@ public class ChinaRailEngine
         public int HsrTime, HsrCnt, EmuTime, EmuCnt, ConvTime, ConvCnt;
         public double HsrMin, HsrMax, EmuMin, EmuMax, ConvMin, ConvYw;
         public string HsrFast, EmuFast, ConvFast;
+        public List<ParetoTier> HsrPareto, EmuPareto, ConvPareto;
     }
 
     public class Endpoint
@@ -89,8 +98,9 @@ public class ChinaRailEngine
     {
         public int FromIdx, ToIdx, TimeMin, Km;
         public string From, To, Bucket, Label, Fastest;
-        public double Price, YwPrice;
+        public double Price, MaxPrice, YwPrice;
         public bool Calibrated, CityHop;
+        public bool? SameTrainVerified;
     }
 
     public class PlanState
@@ -164,15 +174,57 @@ public class ChinaRailEngine
     private static double ToDbl(object o) { return o == null ? 0.0 : Convert.ToDouble(o); }
     private static string ToStr(object o) { return o == null ? "" : o.ToString(); }
 
+    private static List<ParetoTier> ParsePareto(Dictionary<string, object> dict, string key)
+    {
+        object raw;
+        if (dict == null || !dict.TryGetValue(key, out raw) || raw == null) return null;
+        var arr = raw as object[];
+        if (arr == null || arr.Length == 0) return null;
+        var list = new List<ParetoTier>(arr.Length);
+        for (int i = 0; i < arr.Length; i++)
+        {
+            var pt = arr[i] as object[];
+            if (pt == null || pt.Length < 2) continue;
+            list.Add(new ParetoTier { TimeMin = ToInt(pt[0]), Price = ToDbl(pt[1]), Train = pt.Length > 2 ? ToStr(pt[2]) : "" });
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    private static void AddBucketOpts(List<EdgeOpt> list, List<ParetoTier> pareto, string bucket, string label, int timeMin, double minP, double maxP, double ywP, int cnt, string fast, int km, bool calibrated)
+    {
+        if (pareto != null && pareto.Count > 0)
+        {
+            foreach (var pt in pareto)
+            {
+                list.Add(new EdgeOpt
+                {
+                    Bucket = bucket, Label = label, TimeMin = pt.TimeMin, Price = pt.Price,
+                    MaxPrice = maxP > 0 ? maxP : pt.Price, YwPrice = ywP, Cnt = cnt,
+                    Fastest = string.IsNullOrEmpty(pt.Train) ? fast : pt.Train,
+                    Km = km, Calibrated = calibrated, SameTrainVerified = true
+                });
+            }
+        }
+        else
+        {
+            list.Add(new EdgeOpt
+            {
+                Bucket = bucket, Label = label, TimeMin = timeMin, Price = minP,
+                MaxPrice = maxP, YwPrice = ywP, Cnt = cnt, Fastest = fast,
+                Km = km, Calibrated = calibrated, SameTrainVerified = cnt <= 1 ? (bool?)true : null
+            });
+        }
+    }
+
     private static List<EdgeOpt> ExtractOpts(RouteRec r, string trainType)
     {
-        var list = new List<EdgeOpt>(3);
-        if ((trainType == "all" || trainType == "hsr") && r.HsrCnt > 0 && r.HsrTime > 0 && r.HsrMin > 0)
-            list.Add(new EdgeOpt { Bucket = "hsr", Label = "高铁/城际", TimeMin = r.HsrTime, Price = r.HsrMin, MaxPrice = r.HsrMax, Cnt = r.HsrCnt, Fastest = r.HsrFast, Km = r.Km, Calibrated = r.Calibrated });
-        if ((trainType == "all" || trainType == "emu") && r.EmuCnt > 0 && r.EmuTime > 0 && r.EmuMin > 0)
-            list.Add(new EdgeOpt { Bucket = "emu", Label = "动集/市郊", TimeMin = r.EmuTime, Price = r.EmuMin, MaxPrice = r.EmuMax, Cnt = r.EmuCnt, Fastest = r.EmuFast, Km = r.Km, Calibrated = r.Calibrated });
+        var list = new List<EdgeOpt>(6);
+        if ((trainType == "all" || trainType == "hsr" || trainType == "hsr_emu") && r.HsrCnt > 0 && r.HsrTime > 0 && r.HsrMin > 0)
+            AddBucketOpts(list, r.HsrPareto, "hsr", "高铁/城际", r.HsrTime, r.HsrMin, r.HsrMax, 0, r.HsrCnt, r.HsrFast, r.Km, r.Calibrated);
+        if ((trainType == "all" || trainType == "emu" || trainType == "hsr_emu") && r.EmuCnt > 0 && r.EmuTime > 0 && r.EmuMin > 0)
+            AddBucketOpts(list, r.EmuPareto, "emu", "动集/市郊", r.EmuTime, r.EmuMin, r.EmuMax, 0, r.EmuCnt, r.EmuFast, r.Km, r.Calibrated);
         if ((trainType == "all" || trainType == "conv") && r.ConvCnt > 0 && r.ConvTime > 0 && r.ConvMin > 0)
-            list.Add(new EdgeOpt { Bucket = "conv", Label = "普速", TimeMin = r.ConvTime, Price = r.ConvMin, YwPrice = r.ConvYw, Cnt = r.ConvCnt, Fastest = r.ConvFast, Km = r.Km, Calibrated = r.Calibrated });
+            AddBucketOpts(list, r.ConvPareto, "conv", "普速", r.ConvTime, r.ConvMin, 0, r.ConvYw, r.ConvCnt, r.ConvFast, r.Km, r.Calibrated);
         return list;
     }
 
@@ -241,10 +293,11 @@ public class ChinaRailEngine
         return new Dictionary<string, object>
         {
             { "from", lg.From }, { "to", lg.To }, { "label", lg.Label },
-            { "price", lg.Price }, { "yw_price", lg.YwPrice },
+            { "price", lg.Price }, { "max_price", lg.MaxPrice }, { "yw_price", lg.YwPrice },
             { "time_min", lg.TimeMin }, { "time", FmtTime(lg.TimeMin) },
             { "km", lg.Km }, { "fastest", lg.Fastest },
-            { "calibrated", lg.Calibrated }, { "city_hop", lg.CityHop }
+            { "calibrated", lg.Calibrated }, { "same_train_verified", lg.SameTrainVerified },
+            { "city_hop", lg.CityHop }
         };
     }
 
@@ -300,9 +353,9 @@ public class ChinaRailEngine
                             legs.Add(new Leg
                             {
                                 FromIdx = eu, ToIdx = v, From = stations[eu].Name, To = stations[v].Name,
-                                Bucket = e.Bucket, Label = e.Label, Price = e.Price, YwPrice = e.YwPrice,
+                                Bucket = e.Bucket, Label = e.Label, Price = e.Price, MaxPrice = e.MaxPrice, YwPrice = e.YwPrice,
                                 TimeMin = e.TimeMin, Km = e.Km, Fastest = e.Fastest, Calibrated = e.Calibrated,
-                                CityHop = isCityHop
+                                SameTrainVerified = e.SameTrainVerified, CityHop = isCityHop
                             });
                             nextLayer[v] = new PlanState { Score1 = s1, Score2 = s2, TotalPrice = np, TotalTime = nt, PenaltyMin = npen, Legs = legs };
                         }
@@ -324,7 +377,13 @@ public class ChinaRailEngine
             {
                 int totalKm = 0;
                 var legDicts = new List<object>();
-                foreach (var lg in bestDest.Legs) { totalKm += lg.Km; legDicts.Add(LegToDict(lg)); }
+                bool allVerified = true;
+                foreach (var lg in bestDest.Legs)
+                {
+                    totalKm += lg.Km;
+                    if (lg.SameTrainVerified != true) allVerified = false;
+                    legDicts.Add(LegToDict(lg));
+                }
                 int effT = bestDest.TotalTime + bestDest.PenaltyMin;
                 bestByHop[hop] = new Dictionary<string, object>
                 {
@@ -336,6 +395,7 @@ public class ChinaRailEngine
                     { "effective_time_min", effT },
                     { "effective_time", FmtTime(effT) },
                     { "total_km", totalKm },
+                    { "same_train_verified", allVerified ? (bool?)true : null },
                     { "legs", legDicts }
                 };
             }
@@ -384,12 +444,14 @@ public class ChinaRailEngine
             for (int j = 0; j < arr.Length; j++)
             {
                 var r = (object[])arr[j];
+                var pDict = (r.Length > 19) ? (r[19] as Dictionary<string, object>) : null;
                 list.Add(new RouteRec
                 {
                     ToIdx = ToInt(r[0]), Km = ToInt(r[1]), Calibrated = ToInt(r[2]) == 1,
                     HsrTime = ToInt(r[3]), HsrMin = ToDbl(r[4]), HsrMax = ToDbl(r[5]), HsrCnt = ToInt(r[6]), HsrFast = ToStr(r[7]),
                     EmuTime = ToInt(r[8]), EmuMin = ToDbl(r[9]), EmuMax = ToDbl(r[10]), EmuCnt = ToInt(r[11]), EmuFast = ToStr(r[12]),
-                    ConvTime = ToInt(r[13]), ConvMin = ToDbl(r[14]), ConvYw = ToDbl(r[15]), ConvCnt = ToInt(r[16]), ConvFast = ToStr(r[17])
+                    ConvTime = ToInt(r[13]), ConvMin = ToDbl(r[14]), ConvYw = ToDbl(r[15]), ConvCnt = ToInt(r[16]), ConvFast = ToStr(r[17]),
+                    HsrPareto = ParsePareto(pDict, "h"), EmuPareto = ParsePareto(pDict, "e"), ConvPareto = ParsePareto(pDict, "c")
                 });
             }
             routes[i] = list;
@@ -426,7 +488,8 @@ public class ChinaRailEngine
                                 { "bucket", o.Bucket }, { "label", o.Label },
                                 { "price", o.Price }, { "max_price", o.MaxPrice }, { "yw_price", o.YwPrice },
                                 { "time_min", o.TimeMin }, { "time", FmtTime(o.TimeMin) },
-                                { "km", o.Km }, { "fastest", o.Fastest }, { "cnt", o.Cnt }, { "calibrated", o.Calibrated }
+                                { "km", o.Km }, { "fastest", o.Fastest }, { "cnt", o.Cnt },
+                                { "calibrated", o.Calibrated }, { "same_train_verified", o.SameTrainVerified }
                             };
                         }
                         if (!directMinPrice.HasValue || o.Price < directMinPrice.Value) directMinPrice = o.Price;
@@ -512,6 +575,8 @@ public class ChinaRailEngine
                         if (maxTime.HasValue && o.TimeMin > maxTime.Value) continue;
                         if (maxP.HasValue && o.Price > maxP.Value) continue;
 
+                        bool isCombo = maxTime.HasValue && maxP.HasValue;
+                        bool unverifiedCombo = isCombo && o.SameTrainVerified != true;
                         Dictionary<string, object> cur;
                         if (!directBest.TryGetValue(toIdx, out cur))
                         {
@@ -520,7 +585,9 @@ public class ChinaRailEngine
                                 { "station", stations[toIdx].Name }, { "city", stations[toIdx].City }, { "prov", stations[toIdx].Prov },
                                 { "km", r.Km }, { "calibrated", r.Calibrated },
                                 { "min_price", o.Price }, { "min_time_min", o.TimeMin }, { "min_time", FmtTime(o.TimeMin) },
-                                { "from_station", stations[fIdx].Name }, { "mode", "direct" }
+                                { "from_station", stations[fIdx].Name }, { "mode", "direct" },
+                                { "same_train_verified", o.SameTrainVerified },
+                                { "unverified_combo", unverifiedCombo }
                             };
                             directBest[toIdx] = cur;
                             directBuckets[toIdx] = new Dictionary<string, Dictionary<string, object>>();
@@ -538,6 +605,8 @@ public class ChinaRailEngine
                                 cur["min_time"] = FmtTime(o.TimeMin);
                             }
                             if (r.Calibrated) cur["calibrated"] = true;
+                            if (o.SameTrainVerified == true) cur["same_train_verified"] = true;
+                            if (!unverifiedCombo) cur["unverified_combo"] = false;
                         }
 
                         var bMap = directBuckets[toIdx];
@@ -548,7 +617,8 @@ public class ChinaRailEngine
                             {
                                 { "bucket", o.Bucket }, { "label", o.Label }, { "price", o.Price },
                                 { "time_min", o.TimeMin }, { "time", FmtTime(o.TimeMin) },
-                                { "from_station", stations[fIdx].Name }, { "fastest", o.Fastest }
+                                { "from_station", stations[fIdx].Name }, { "fastest", o.Fastest },
+                                { "same_train_verified", o.SameTrainVerified }
                             };
                         }
                     }

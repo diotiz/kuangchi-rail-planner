@@ -109,44 +109,57 @@ def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups)
     return None
 
 
+def _append_bucket_opts(opts, r, bucket, time_min, min_p, max_p, yw_p, cnt, fastest):
+    p_dict = r[19] if len(r) > 19 and isinstance(r[19], dict) else None
+    key = "h" if bucket == "hsr" else ("e" if bucket == "emu" else "c")
+    pareto = p_dict.get(key) if p_dict else None
+    if pareto and isinstance(pareto, list):
+        for pt in pareto:
+            if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                continue
+            item = {
+                "bucket": bucket,
+                "label": BUCKET_LABEL[bucket],
+                "time_min": int(pt[0]),
+                "price": float(pt[1]),
+                "cnt": cnt,
+                "fastest": (pt[2] if len(pt) > 2 and pt[2] else fastest),
+                "km": r[1],
+                "calibrated": r[2] == 1,
+                "same_train_verified": True,
+            }
+            if bucket in ("hsr", "emu"):
+                item["max_price"] = max_p if max_p else float(pt[1])
+            else:
+                item["yw_price"] = yw_p
+            opts.append(item)
+    else:
+        item = {
+            "bucket": bucket,
+            "label": BUCKET_LABEL[bucket],
+            "time_min": time_min,
+            "price": min_p,
+            "cnt": cnt,
+            "fastest": fastest,
+            "km": r[1],
+            "calibrated": r[2] == 1,
+            "same_train_verified": True if cnt <= 1 else None,
+        }
+        if bucket in ("hsr", "emu"):
+            item["max_price"] = max_p
+        else:
+            item["yw_price"] = yw_p
+        opts.append(item)
+
+
 def extract_options(r, train_type):
     opts = []
-    if (train_type in ("all", "hsr")) and r[6] > 0 and r[3] > 0 and r[4] > 0:
-        opts.append({
-            "bucket": "hsr",
-            "label": BUCKET_LABEL["hsr"],
-            "time_min": r[3],
-            "price": r[4],
-            "max_price": r[5],
-            "cnt": r[6],
-            "fastest": r[7],
-            "km": r[1],
-            "calibrated": r[2] == 1,
-        })
-    if (train_type in ("all", "emu")) and r[11] > 0 and r[8] > 0 and r[9] > 0:
-        opts.append({
-            "bucket": "emu",
-            "label": BUCKET_LABEL["emu"],
-            "time_min": r[8],
-            "price": r[9],
-            "max_price": r[10],
-            "cnt": r[11],
-            "fastest": r[12],
-            "km": r[1],
-            "calibrated": r[2] == 1,
-        })
+    if (train_type in ("all", "hsr", "hsr_emu")) and r[6] > 0 and r[3] > 0 and r[4] > 0:
+        _append_bucket_opts(opts, r, "hsr", r[3], r[4], r[5], 0, r[6], r[7])
+    if (train_type in ("all", "emu", "hsr_emu")) and r[11] > 0 and r[8] > 0 and r[9] > 0:
+        _append_bucket_opts(opts, r, "emu", r[8], r[9], r[10], 0, r[11], r[12])
     if (train_type in ("all", "conv")) and r[16] > 0 and r[13] > 0 and r[14] > 0:
-        opts.append({
-            "bucket": "conv",
-            "label": BUCKET_LABEL["conv"],
-            "time_min": r[13],
-            "price": r[14],
-            "yw_price": r[15],
-            "cnt": r[16],
-            "fastest": r[17],
-            "km": r[1],
-            "calibrated": r[2] == 1,
-        })
+        _append_bucket_opts(opts, r, "conv", r[13], r[14], 0, r[15], r[16], r[17])
     return opts
 
 
@@ -242,6 +255,8 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
             for o in matched:
                 o_copy = dict(o)
                 o_copy["from_station"] = stations[f_idx]["name"]
+                is_combo = max_time is not None and max_price is not None
+                unverified_combo = bool(is_combo and o.get("same_train_verified") is not True)
                 cur = direct_best.get(to_idx)
                 if cur is None:
                     direct_best[to_idx] = {
@@ -254,6 +269,8 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
                         "min_price": o["price"],
                         "min_time_min": o["time_min"],
                         "from_station": stations[f_idx]["name"],
+                        "same_train_verified": o.get("same_train_verified"),
+                        "unverified_combo": unverified_combo,
                         "by_bucket": {o["bucket"]: o_copy},
                     }
                 else:
@@ -264,6 +281,10 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
                         cur["min_time_min"] = o["time_min"]
                     if r[2] == 1:
                         cur["calibrated"] = True
+                    if o.get("same_train_verified") is True:
+                        cur["same_train_verified"] = True
+                    if not unverified_combo:
+                        cur["unverified_combo"] = False
                     ex = cur["by_bucket"].get(o["bucket"])
                     if ex is None or o["price"] < ex["price"] or (o["price"] == ex["price"] and o["time_min"] < ex["time_min"]):
                         cur["by_bucket"][o["bucket"]] = o_copy
@@ -380,6 +401,8 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
             "min_time_min": item["min_time_min"],
             "min_time": fmt_time(item["min_time_min"]),
             "mode": "direct",
+            "same_train_verified": item.get("same_train_verified"),
+            "unverified_combo": item.get("unverified_combo", False),
             "options": [
                 {
                     "bucket": o["bucket"],
@@ -389,6 +412,7 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
                     "time": fmt_time(o["time_min"]),
                     "from_station": o["from_station"],
                     "fastest": o["fastest"],
+                    "same_train_verified": o.get("same_train_verified"),
                 }
                 for o in sorted(item["by_bucket"].values(), key=lambda x: x["price"])
             ],
@@ -554,12 +578,14 @@ def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_t
                             "bucket": e["bucket"],
                             "label": e["label"],
                             "price": e["price"],
+                            "max_price": e.get("max_price", 0),
                             "yw_price": e.get("yw_price", 0),
                             "time_min": e["time_min"],
                             "time": fmt_time(e["time_min"]),
                             "km": e["km"],
                             "fastest": e["fastest"],
                             "calibrated": e["calibrated"],
+                            "same_train_verified": e.get("same_train_verified"),
                             "city_hop": is_city_hop,
                         }
                         next_layer[v] = (sc, np, nt, npen, legs0 + [leg])
@@ -582,8 +608,9 @@ def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_t
                 "effective_time_min": eff_t,
                 "effective_time": fmt_time(eff_t),
                 "total_km": sum(lg["km"] for lg in legs),
+                "same_train_verified": True if all(lg.get("same_train_verified") is True for lg in legs) else None,
                 "legs": [
-                    {k: lg[k] for k in ("from", "to", "label", "price", "yw_price", "time_min", "time", "km", "fastest", "calibrated", "city_hop")}
+                    {k: lg[k] for k in ("from", "to", "label", "price", "max_price", "yw_price", "time_min", "time", "km", "fastest", "calibrated", "same_train_verified", "city_hop")}
                     for lg in legs
                 ],
             }
@@ -631,6 +658,7 @@ def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_gr
                         "fastest": o["fastest"],
                         "cnt": o["cnt"],
                         "calibrated": o["calibrated"],
+                        "same_train_verified": o.get("same_train_verified"),
                     }
 
     direct_min_price = min((d["price"] for d in direct_by_bucket.values()), default=None)
@@ -641,7 +669,7 @@ def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_gr
     bal_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "balanced")
 
     def plan_sig(p):
-        return tuple((lg["from"], lg["to"], lg["label"], lg["price"]) for lg in p["legs"])
+        return tuple((lg["from"], lg["to"], lg["label"], lg["price"], lg["time_min"]) for lg in p["legs"])
 
     recommended = []
     seen = set()
@@ -715,7 +743,7 @@ def main():
     p_reach.add_argument("--max-price", type=float, default=0, help="Max fare in RMB (0 = unlimited)")
     p_reach.add_argument("--max-hours", type=float, default=0, help="Max travel duration in hours (0 = unlimited)")
     p_reach.add_argument("--max-transfers", type=int, default=0, help="Max transfers (0..10)")
-    p_reach.add_argument("--type", choices=["all", "hsr", "emu", "conv"], default="all")
+    p_reach.add_argument("--type", choices=["all", "hsr", "emu", "hsr_emu", "conv"], default="all")
     p_reach.add_argument("--allow-city-hop", action="store_true")
     p_reach.add_argument("--no-probe-transfer", dest="probe_transfer", action="store_false", default=True)
     p_reach.add_argument("--save-map", action="store_true", help="Save this query into data/last-query.js for web/index.html")
@@ -724,7 +752,7 @@ def main():
     p_plan.add_argument("--from", dest="from_loc", required=True, help="Origin city or station")
     p_plan.add_argument("--to", dest="to_loc", required=True, help="Destination city or station")
     p_plan.add_argument("--max-transfers", type=int, default=2, help="Max transfers (0..10)")
-    p_plan.add_argument("--type", choices=["all", "hsr", "emu", "conv"], default="all")
+    p_plan.add_argument("--type", choices=["all", "hsr", "emu", "hsr_emu", "conv"], default="all")
     p_plan.add_argument("--allow-city-hop", action="store_true")
     p_plan.add_argument("--top", type=int, default=6)
     p_plan.add_argument("--save-map", action="store_true", help="Save this query into data/last-query.js for web/index.html")
