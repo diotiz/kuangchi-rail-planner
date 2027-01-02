@@ -1925,9 +1925,9 @@
                   <button class="seg-btn" data-type="conv">仅普速</button>
                 </div>
                 <div class="segmented" id="planStrategySeg">
-                  <button class="seg-btn active" data-strategy="cheap">最低价</button>
-                  <button class="seg-btn" data-strategy="practical">实用均衡</button>
-                  <button class="seg-btn" data-strategy="fast">最快</button>
+                  <button class="seg-btn active" data-strategy="practical">推荐路线</button>
+                  <button class="seg-btn" data-strategy="cheap">价格最低</button>
+                  <button class="seg-btn" data-strategy="fast">耗时最短</button>
                 </div>
                 <button type="button" class="fare-info-btn toolbar" data-fare-info="1" aria-label="票价与耗时说明" title="票价与耗时说明">
                   <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.25"/><path d="M8 4.6v4.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.85" fill="currentColor"/></svg>
@@ -1947,7 +1947,7 @@
               <div class="metric-val" id="planKpiDirect">-</div>
             </div>
             <div class="metric-cell">
-              <div class="metric-label" id="planKpiBestLabel">全网最低拼票</div>
+              <div class="metric-label" id="planKpiBestLabel">推荐方案价</div>
               <div class="metric-val accent" id="planKpiBest">-</div>
             </div>
           </div>
@@ -3710,7 +3710,7 @@
       extraDirects: [],
       selectedPlanIdx: 0,
       selectedExtraIdx: -1,
-      strategy: 'cheap'
+      strategy: 'practical'
     };
 
     function resolveEndpointIndices(ep) {
@@ -3806,7 +3806,7 @@
       const maxTransfers = Math.max(0, Math.min(10, planState.maxTransfers));
       const maxLegs = maxTransfers + 1, N = STATIONS.length;
       const trainType = planState.trainType, allowCityHop = planState.allowCityHop;
-      const strategy = planState.strategy || 'cheap';
+      const strategy = planState.strategy || 'practical';
 
       const dpScore = Array.from({ length: maxLegs + 1 }, () => new Float64Array(N).fill(Infinity));
       const dpPrice = Array.from({ length: maxLegs + 1 }, () => new Float64Array(N).fill(Infinity));
@@ -4353,7 +4353,7 @@
       document.getElementById('planKpiDirect').innerHTML = res.directMinPrice != null ? `<span class="yen-sym">¥</span>${fmtYuan(res.directMinPrice)}` : '无直达';
       const kpiLabelEl = document.getElementById('planKpiBestLabel');
       if (kpiLabelEl) {
-        kpiLabelEl.textContent = planState.strategy === 'fast' ? '最快方案价' : (planState.strategy === 'practical' ? '实用首选价' : '全网最低拼票');
+        kpiLabelEl.textContent = planState.strategy === 'fast' ? '耗时最短价' : (planState.strategy === 'practical' ? '推荐方案价' : '全网最低拼票');
       }
       document.getElementById('planKpiBest').innerHTML = `<span class="yen-sym">¥</span>${fmtYuan(res.plans[0].totalPrice)}`;
 
@@ -4418,15 +4418,15 @@
         let tagHtml = '';
         if (!isExtra && !isMore && idx === 0) {
           if (planState.strategy === 'fast') {
-            tagHtml = `<div class="pcard-tag fast">最快首选</div>`;
+            tagHtml = `<div class="pcard-tag fast">耗时最短</div>`;
           } else if (planState.strategy === 'practical') {
             tagHtml = saveAmt > 0
-              ? `<div class="pcard-tag best">实用首选 省¥${fmtYuan(saveAmt)}</div>`
-              : `<div class="pcard-tag fast">实用首选</div>`;
+              ? `<div class="pcard-tag best">推荐路线 省¥${fmtYuan(saveAmt)}</div>`
+              : `<div class="pcard-tag fast">推荐路线</div>`;
           } else {
             tagHtml = saveAmt > 0
-              ? `<div class="pcard-tag best">最低价 省¥${fmtYuan(saveAmt)}</div>`
-              : `<div class="pcard-tag best">最低价</div>`;
+              ? `<div class="pcard-tag best">价格最低 省¥${fmtYuan(saveAmt)}</div>`
+              : `<div class="pcard-tag best">价格最低</div>`;
           }
         } else if (p.isFastestDirect) {
           tagHtml = `<div class="pcard-tag fast">最快直达</div>`;

@@ -17,6 +17,7 @@ import sys
 from collections import defaultdict
 
 BUCKET_LABEL = {"hsr": "高铁/城际", "emu": "动集/市郊", "conv": "普速"}
+EXTRA_NON_ONLINE_CODES = {"CIJ"}  # 崇信（12306 官网未收录）
 
 
 def load_js_var(path):
@@ -52,6 +53,7 @@ def load_dataset():
             "lat": s[5],
             "lng": s[6],
             "outTotal": s[7],
+            "non_online": (not (s[2] or "").strip()) or (str(s[0]).upper() in EXTRA_NON_ONLINE_CODES),
         }
         stations.append(st)
         code_to_idx[st["code"].upper()] = idx
@@ -61,7 +63,11 @@ def load_dataset():
     return base_dir, stations, routes, code_to_idx, name_to_idx, city_groups
 
 
-def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups):
+def is_station_enabled(st, include_non_online=False):
+    return include_non_online or (not st.get("non_online", False))
+
+
+def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups, include_non_online=False):
     if not raw_query:
         return None
     raw = raw_query.strip()
@@ -69,6 +75,12 @@ def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups)
     q = re.sub(r"（全市）|\(全市\)|全市$", "", raw).strip()
     q_no_city = q[:-1] if q.endswith("市") and len(q) > 1 else q
     q_no_station = q[:-1] if q.endswith("站") and len(q) > 1 else q
+
+    def filter_city_idxs(idxs):
+        if include_non_online:
+            return list(idxs)
+        online = [i for i in idxs if is_station_enabled(stations[i], False)]
+        return online if online else list(idxs)
 
     if not force_city:
         if q.upper() in code_to_idx:
@@ -90,7 +102,7 @@ def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups)
             "type": "city",
             "label": f"{q_no_city}（全市）",
             "city": q_no_city,
-            "indices": list(city_groups[q_no_city]),
+            "indices": filter_city_idxs(city_groups[q_no_city]),
         }
 
     if q_no_station in name_to_idx:
@@ -101,9 +113,11 @@ def resolve_endpoint(raw_query, stations, code_to_idx, name_to_idx, city_groups)
     # Fuzzy fallback: city prefix or station prefix
     for c, idxs in city_groups.items():
         if q_no_city in c:
-            return {"type": "city", "label": f"{c}（全市）", "city": c, "indices": list(idxs)}
+            return {"type": "city", "label": f"{c}（全市）", "city": c, "indices": filter_city_idxs(idxs)}
     for st in stations:
-        if q_no_station in st["name"] or q.lower() == st["pinyin"]:
+        if not is_station_enabled(st, include_non_online):
+            continue
+        if q_no_station in st["name"] or (st["pinyin"] and q.lower() == st["pinyin"]):
             return {"type": "station", "label": st["name"], "city": st["city"], "indices": [st["idx"]]}
 
     return None
@@ -163,14 +177,24 @@ def extract_options(r, train_type):
     return opts
 
 
+def eval_plan_score(price, time_min, transfers, city_hops, conv_time, objective="price"):
+    if objective == "time":
+        return time_min + transfers * 60 + city_hops * 50 + price * 0.08
+    if objective == "balanced":
+        eff_hours = (time_min + transfers * 55 + city_hops * 55) / 60.0
+        conv_fatigue = max(0.0, (conv_time - 600) / 60.0) * 18.0
+        return price + 30.0 * eff_hours + transfers * 45 + city_hops * 35 + conv_fatigue
+    return price + time_min * 1e-5 + transfers * 1e-3
+
+
 def best_edge(r, train_type, objective="price"):
     opts = extract_options(r, train_type)
     if not opts:
         return None
     if objective == "time":
-        return min(opts, key=lambda o: (o["time_min"], o["price"]))
+        return min(opts, key=lambda o: (eval_plan_score(o["price"], o["time_min"], 0, 0, 0, "time"), o["price"]))
     if objective == "balanced":
-        return min(opts, key=lambda o: (o["price"] + 0.45 * o["time_min"], o["price"]))
+        return min(opts, key=lambda o: (eval_plan_score(o["price"], o["time_min"], 0, 0, o["time_min"] if o["bucket"] == "conv" else 0, "balanced"), o["price"]))
     return min(opts, key=lambda o: (o["price"], o["time_min"]))
 
 
@@ -199,13 +223,15 @@ def is_same_origin_area(origin, st):
     return False
 
 
-def nearby_city_stations(u, stations, city_groups, max_km=MAX_CITY_HOP_KM):
+def nearby_city_stations(u, stations, city_groups, max_km=MAX_CITY_HOP_KM, include_non_online=False):
     st_u = stations[u]
     res = [u]
     for v in city_groups[st_u["city"]]:
         if v == u:
             continue
         st_v = stations[v]
+        if not is_station_enabled(st_v, include_non_online):
+            continue
         if haversine_km(st_u["lat"], st_u["lng"], st_v["lat"], st_v["lng"]) <= max_km:
             res.append(v)
     return res
@@ -226,7 +252,8 @@ def fmt_time(minutes):
 
 
 def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_groups):
-    origin = resolve_endpoint(args.from_loc, stations, code_to_idx, name_to_idx, city_groups)
+    inc_non = getattr(args, "include_non_online", False)
+    origin = resolve_endpoint(args.from_loc, stations, code_to_idx, name_to_idx, city_groups, include_non_online=inc_non)
     if not origin:
         return {"error": f"未找到出发地: {args.from_loc}"}
 
@@ -241,6 +268,8 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
         for r in routes[f_idx]:
             to_idx = r[0]
             if to_idx in origin_set:
+                continue
+            if not is_station_enabled(stations[to_idx], inc_non):
                 continue
             if is_same_origin_area(origin, stations[to_idx]):
                 continue
@@ -313,13 +342,15 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
                 # Expand same-city hub if allowed (for hop >= 2)
                 expand_nodes = [u]
                 if hop >= 2 and args.allow_city_hop:
-                    expand_nodes = nearby_city_stations(u, stations, city_groups)
+                    expand_nodes = nearby_city_stations(u, stations, city_groups, include_non_online=inc_non)
 
                 for eu in expand_nodes:
                     is_city_hop = eu != u
                     for r in routes[eu]:
                         v = r[0]
                         if v in origin_set:
+                            continue
+                        if not is_station_enabled(stations[v], inc_non):
                             continue
                         if is_same_origin_area(origin, stations[v]):
                             continue
@@ -530,65 +561,67 @@ def run_reach(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_g
     return result
 
 
-def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_transfers, train_type, allow_city_hop, objective):
+def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_transfers, train_type, allow_city_hop, objective, include_non_online=False):
     # Returns best plan per hop count (hop = 1..max_transfers+1)
-    # State: node -> (score, total_price, total_time, penalty_min, legs)
-    def score_of(p, eff_t):
-        if objective == "time":
-            return (eff_t, p)
-        if objective == "balanced":
-            return (p + 0.45 * eff_t, p, eff_t)
-        return (p, eff_t)
+    # State: node -> (score, total_price, total_time, penalty_min, conv_time, city_hops, legs)
+    def score_of(p, t, tr, hops, conv_t):
+        sc = eval_plan_score(p, t, tr, hops, conv_t, objective)
+        return (sc, p, t)
 
-    layer = {idx: (score_of(0.0, 0), 0.0, 0, 0, []) for idx in origin_idxs}
+    layer = {idx: (score_of(0.0, 0, 0, 0, 0), 0.0, 0, 0, 0, 0, []) for idx in origin_idxs}
     best_by_hop = {}
 
     for hop in range(1, max_transfers + 2):
         next_layer = {}
-        for u, (_, p0, t0, pen0, legs0) in layer.items():
+        for u, (_, p0, t0, pen0, ct0, hops0, legs0) in layer.items():
             expand_nodes = [u]
             if hop >= 2 and allow_city_hop:
-                expand_nodes = nearby_city_stations(u, stations, city_groups)
+                expand_nodes = nearby_city_stations(u, stations, city_groups, include_non_online=include_non_online)
 
             for eu in expand_nodes:
                 is_city_hop = eu != u
                 step_penalty = (CITY_HOP_TRANSFER_PENALTY_MIN if is_city_hop else SAME_STATION_TRANSFER_PENALTY_MIN) if hop >= 2 else 0
+                nhops = hops0 + (1 if is_city_hop else 0)
                 for r in routes[eu]:
                     v = r[0]
                     if v in origin_idxs:
                         continue
+                    if (v not in dest_set) and (not is_station_enabled(stations[v], include_non_online)):
+                        continue
                     if any(lg["from_idx"] == v or lg["to_idx"] == v for lg in legs0):
                         continue
-                    e = best_edge(r, train_type, objective)
-                    if not e:
-                        continue
-                    np = round(p0 + e["price"], 1)
-                    nt = t0 + e["time_min"]
-                    npen = pen0 + step_penalty
-                    sc = score_of(np, nt + npen)
-                    prev = next_layer.get(v)
-                    if prev is None or sc < prev[0]:
-                        leg = {
-                            "from_idx": eu,
-                            "from": stations[eu]["name"],
-                            "from_city": stations[eu]["city"],
-                            "to_idx": v,
-                            "to": stations[v]["name"],
-                            "to_city": stations[v]["city"],
-                            "bucket": e["bucket"],
-                            "label": e["label"],
-                            "price": e["price"],
-                            "max_price": e.get("max_price", 0),
-                            "yw_price": e.get("yw_price", 0),
-                            "time_min": e["time_min"],
-                            "time": fmt_time(e["time_min"]),
-                            "km": e["km"],
-                            "fastest": e["fastest"],
-                            "calibrated": e["calibrated"],
-                            "same_train_verified": e.get("same_train_verified"),
-                            "city_hop": is_city_hop,
-                        }
-                        next_layer[v] = (sc, np, nt, npen, legs0 + [leg])
+                    opts = [best_edge(r, train_type, "price")] if objective == "price" else extract_options(r, train_type)
+                    for e in opts:
+                        if not e:
+                            continue
+                        np = round(p0 + e["price"], 1)
+                        nt = t0 + e["time_min"]
+                        npen = pen0 + step_penalty
+                        nct = ct0 + (e["time_min"] if e["bucket"] == "conv" else 0)
+                        sc = score_of(np, nt, hop - 1, nhops, nct)
+                        prev = next_layer.get(v)
+                        if prev is None or sc < prev[0]:
+                            leg = {
+                                "from_idx": eu,
+                                "from": stations[eu]["name"],
+                                "from_city": stations[eu]["city"],
+                                "to_idx": v,
+                                "to": stations[v]["name"],
+                                "to_city": stations[v]["city"],
+                                "bucket": e["bucket"],
+                                "label": e["label"],
+                                "price": e["price"],
+                                "max_price": e.get("max_price", 0),
+                                "yw_price": e.get("yw_price", 0),
+                                "time_min": e["time_min"],
+                                "time": fmt_time(e["time_min"]),
+                                "km": e["km"],
+                                "fastest": e["fastest"],
+                                "calibrated": e["calibrated"],
+                                "same_train_verified": e.get("same_train_verified"),
+                                "city_hop": is_city_hop,
+                            }
+                            next_layer[v] = (sc, np, nt, npen, nct, nhops, legs0 + [leg])
 
         # Record best arrival at dest_set for this hop
         best_dest = None
@@ -597,7 +630,7 @@ def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_t
             if cand and (best_dest is None or cand[0] < best_dest[0]):
                 best_dest = cand
         if best_dest:
-            _, np, nt, npen, legs = best_dest
+            _, np, nt, npen, nct, nhops, legs = best_dest
             eff_t = nt + npen
             best_by_hop[hop] = {
                 "transfers": hop - 1,
@@ -608,6 +641,8 @@ def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_t
                 "effective_time_min": eff_t,
                 "effective_time": fmt_time(eff_t),
                 "total_km": sum(lg["km"] for lg in legs),
+                "conv_time_min": nct,
+                "city_hops": nhops,
                 "same_train_verified": True if all(lg.get("same_train_verified") is True for lg in legs) else None,
                 "legs": [
                     {k: lg[k] for k in ("from", "to", "label", "price", "max_price", "yw_price", "time_min", "time", "km", "fastest", "calibrated", "same_train_verified", "city_hop")}
@@ -623,8 +658,9 @@ def run_layered_plan(origin_idxs, dest_set, routes, stations, city_groups, max_t
 
 
 def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_groups):
-    origin = resolve_endpoint(args.from_loc, stations, code_to_idx, name_to_idx, city_groups)
-    dest = resolve_endpoint(args.to_loc, stations, code_to_idx, name_to_idx, city_groups)
+    inc_non = getattr(args, "include_non_online", False)
+    origin = resolve_endpoint(args.from_loc, stations, code_to_idx, name_to_idx, city_groups, include_non_online=inc_non)
+    dest = resolve_endpoint(args.to_loc, stations, code_to_idx, name_to_idx, city_groups, include_non_online=inc_non)
     if not origin:
         return {"error": f"未找到出发地: {args.from_loc}"}
     if not dest:
@@ -663,10 +699,10 @@ def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_gr
 
     direct_min_price = min((d["price"] for d in direct_by_bucket.values()), default=None)
 
-    # 2. Multi-objective layered DP
-    cheap_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "price")
-    fast_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "time")
-    bal_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "balanced")
+    # 2. Multi-objective layered DP (synced with web 3-strategy formulas)
+    cheap_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "price", include_non_online=inc_non)
+    fast_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "time", include_non_online=inc_non)
+    bal_hops = run_layered_plan(origin_set, dest_set, routes, stations, city_groups, max_t, args.type, args.allow_city_hop, "balanced", include_non_online=inc_non)
 
     def plan_sig(p):
         return tuple((lg["from"], lg["to"], lg["label"], lg["price"], lg["time_min"]) for lg in p["legs"])
@@ -687,6 +723,10 @@ def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_gr
             item["savings_vs_direct"] = round(direct_min_price - p["total_price"], 1)
         recommended.append(item)
 
+    all_bal = sorted(bal_hops.values(), key=lambda x: eval_plan_score(x["total_price"], x["total_time_min"], x["transfers"], x.get("city_hops", 0), x.get("conv_time_min", 0), "balanced"))
+    if all_bal:
+        add_plan("推荐路线", all_bal[0])
+
     if 1 in cheap_hops:
         add_plan("直达最便宜", cheap_hops[1])
     if 1 in fast_hops:
@@ -694,15 +734,11 @@ def run_plan(args, base_dir, stations, routes, code_to_idx, name_to_idx, city_gr
 
     all_cheap = sorted(cheap_hops.values(), key=lambda x: (x["total_price"], x["effective_time_min"]))
     if all_cheap:
-        add_plan("全网最便宜", all_cheap[0])
+        add_plan("价格最低", all_cheap[0])
 
-    all_fast = sorted(fast_hops.values(), key=lambda x: (x["effective_time_min"], x["total_price"]))
+    all_fast = sorted(fast_hops.values(), key=lambda x: eval_plan_score(x["total_price"], x["total_time_min"], x["transfers"], x.get("city_hops", 0), x.get("conv_time_min", 0), "time"))
     if all_fast:
-        add_plan("最快方案", all_fast[0])
-
-    all_bal = sorted(bal_hops.values(), key=lambda x: (x["total_price"] + 0.45 * x["effective_time_min"], x["transfers"]))
-    if all_bal:
-        add_plan("性价比均衡", all_bal[0])
+        add_plan("耗时最短", all_fast[0])
 
     for hop in sorted(cheap_hops.keys()):
         if len(recommended) >= args.top:
@@ -745,6 +781,7 @@ def main():
     p_reach.add_argument("--max-transfers", type=int, default=0, help="Max transfers (0..10)")
     p_reach.add_argument("--type", choices=["all", "hsr", "emu", "hsr_emu", "conv"], default="all")
     p_reach.add_argument("--allow-city-hop", action="store_true")
+    p_reach.add_argument("--include-non-online", action="store_true", help="Include 331 non-online-ticketed rural/commuter stations")
     p_reach.add_argument("--no-probe-transfer", dest="probe_transfer", action="store_false", default=True)
     p_reach.add_argument("--save-map", action="store_true", help="Save this query into data/last-query.js for web/index.html")
 
@@ -754,6 +791,7 @@ def main():
     p_plan.add_argument("--max-transfers", type=int, default=2, help="Max transfers (0..10)")
     p_plan.add_argument("--type", choices=["all", "hsr", "emu", "hsr_emu", "conv"], default="all")
     p_plan.add_argument("--allow-city-hop", action="store_true")
+    p_plan.add_argument("--include-non-online", action="store_true", help="Include 331 non-online-ticketed rural/commuter stations")
     p_plan.add_argument("--top", type=int, default=6)
     p_plan.add_argument("--save-map", action="store_true", help="Save this query into data/last-query.js for web/index.html")
 

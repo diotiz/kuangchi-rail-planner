@@ -20,6 +20,7 @@ param(
     [ValidateSet("all", "hsr", "emu", "hsr_emu", "conv")]
     [string]$TrainType = "all",
     [switch]$AllowCityHop,
+    [switch]$IncludeNonOnline,
     [switch]$NoProbeTransfer,
     [switch]$SaveMap,
     [int]$Top = 6
@@ -60,6 +61,7 @@ public class ChinaRailEngine
         public string Code, Name, Pinyin, City, Prov;
         public double Lat, Lng;
         public int OutTotal;
+        public bool NonOnline;
     }
 
     public class ParetoTier
@@ -106,14 +108,33 @@ public class ChinaRailEngine
     public class PlanState
     {
         public double Score1, Score2, TotalPrice;
-        public int TotalTime, PenaltyMin;
+        public int TotalTime, PenaltyMin, ConvTime, CityHops;
         public List<Leg> Legs;
     }
 
     private static readonly HashSet<string> Municipalities = new HashSet<string> { "北京", "上海", "天津", "重庆" };
+    private static readonly HashSet<string> ExtraNonOnlineCodes = new HashSet<string> { "CIJ" };
     private const double MaxCityHopKm = 20.0;
     private const int SameStationTransferPenaltyMin = 35;
     private const int CityHopTransferPenaltyMin = 60;
+
+    private static bool IsStationEnabled(Station st, bool includeNonOnline)
+    {
+        return includeNonOnline || !st.NonOnline;
+    }
+
+    private static double EvalPlanScore(double price, int timeMin, int transfers, int cityHops, int convTime, string obj)
+    {
+        if (obj == "time")
+            return timeMin + transfers * 60.0 + cityHops * 50.0 + price * 0.08;
+        if (obj == "balanced")
+        {
+            double effHours = (timeMin + transfers * 55.0 + cityHops * 55.0) / 60.0;
+            double convFatigue = Math.Max(0.0, (convTime - 600.0) / 60.0) * 18.0;
+            return price + 30.0 * effHours + transfers * 45.0 + cityHops * 35.0 + convFatigue;
+        }
+        return price + timeMin * 1e-5 + transfers * 1e-3;
+    }
 
     private static double HaversineKm(double lat1, double lng1, double lat2, double lng2)
     {
@@ -132,7 +153,7 @@ public class ChinaRailEngine
         return false;
     }
 
-    private static List<int> NearbyCityStations(int u, List<Station> stations, Dictionary<string, List<int>> cityGroups, double maxKm)
+    private static List<int> NearbyCityStations(int u, List<Station> stations, Dictionary<string, List<int>> cityGroups, double maxKm, bool includeNonOnline)
     {
         var stU = stations[u];
         var res = new List<int> { u };
@@ -140,6 +161,7 @@ public class ChinaRailEngine
         {
             if (v == u) continue;
             var stV = stations[v];
+            if (!IsStationEnabled(stV, includeNonOnline)) continue;
             if (HaversineKm(stU.Lat, stU.Lng, stV.Lat, stV.Lng) <= maxKm) res.Add(v);
         }
         return res;
@@ -233,26 +255,26 @@ public class ChinaRailEngine
         var opts = ExtractOpts(r, trainType);
         if (opts.Count == 0) return null;
         EdgeOpt best = opts[0];
+        double bestSc = EvalPlanScore(best.Price, best.TimeMin, 0, 0, best.Bucket == "conv" ? best.TimeMin : 0, obj);
         for (int i = 1; i < opts.Count; i++)
         {
             var c = opts[i];
-            bool better = false;
-            if (obj == "time")
-                better = (c.TimeMin < best.TimeMin) || (c.TimeMin == best.TimeMin && c.Price < best.Price);
-            else if (obj == "balanced")
-            {
-                double scC = c.Price + 0.45 * c.TimeMin;
-                double scB = best.Price + 0.45 * best.TimeMin;
-                better = (scC < scB) || (Math.Abs(scC - scB) < 1e-6 && c.Price < best.Price);
-            }
-            else
-                better = (c.Price < best.Price) || (Math.Abs(c.Price - best.Price) < 1e-6 && c.TimeMin < best.TimeMin);
-            if (better) best = c;
+            double sc = EvalPlanScore(c.Price, c.TimeMin, 0, 0, c.Bucket == "conv" ? c.TimeMin : 0, obj);
+            bool better = (sc < bestSc) || (Math.Abs(sc - bestSc) < 1e-6 && c.Price < best.Price);
+            if (better) { best = c; bestSc = sc; }
         }
         return best;
     }
 
-    private static Endpoint ResolveEndpoint(string rawQuery, List<Station> stations, Dictionary<string, int> codeToIdx, Dictionary<string, int> nameToIdx, Dictionary<string, List<int>> cityGroups)
+    private static List<int> FilterCityIndices(List<int> idxs, List<Station> stations, bool includeNonOnline)
+    {
+        if (includeNonOnline) return new List<int>(idxs);
+        var online = new List<int>(idxs.Count);
+        foreach (int i in idxs) if (IsStationEnabled(stations[i], false)) online.Add(i);
+        return online.Count > 0 ? online : new List<int>(idxs);
+    }
+
+    private static Endpoint ResolveEndpoint(string rawQuery, List<Station> stations, Dictionary<string, int> codeToIdx, Dictionary<string, int> nameToIdx, Dictionary<string, List<int>> cityGroups, bool includeNonOnline)
     {
         if (string.IsNullOrWhiteSpace(rawQuery)) return null;
         string raw = rawQuery.Trim();
@@ -276,15 +298,18 @@ public class ChinaRailEngine
         }
         List<int> cIdxs;
         if (cityGroups.TryGetValue(qNoCity, out cIdxs))
-            return new Endpoint { Type = "city", Label = qNoCity + "（全市）", City = qNoCity, Indices = new List<int>(cIdxs) };
+            return new Endpoint { Type = "city", Label = qNoCity + "（全市）", City = qNoCity, Indices = FilterCityIndices(cIdxs, stations, includeNonOnline) };
         if (nameToIdx.TryGetValue(qNoSt, out idx))
             return new Endpoint { Type = "station", Label = stations[idx].Name, City = stations[idx].City, Indices = new List<int> { idx } };
         foreach (var kv in cityGroups)
             if (kv.Key.Contains(qNoCity))
-                return new Endpoint { Type = "city", Label = kv.Key + "（全市）", City = kv.Key, Indices = new List<int>(kv.Value) };
+                return new Endpoint { Type = "city", Label = kv.Key + "（全市）", City = kv.Key, Indices = FilterCityIndices(kv.Value, stations, includeNonOnline) };
         foreach (var st in stations)
-            if (st.Name.Contains(qNoSt) || st.Pinyin == q.ToLowerInvariant())
+        {
+            if (!IsStationEnabled(st, includeNonOnline)) continue;
+            if (st.Name.Contains(qNoSt) || (!string.IsNullOrEmpty(st.Pinyin) && st.Pinyin == q.ToLowerInvariant()))
                 return new Endpoint { Type = "station", Label = st.Name, City = st.City, Indices = new List<int> { st.Idx } };
+        }
         return null;
     }
 
@@ -303,11 +328,11 @@ public class ChinaRailEngine
 
     private static Dictionary<int, Dictionary<string, object>> RunLayeredPlan(
         HashSet<int> originSet, HashSet<int> destSet, List<RouteRec>[] routes, List<Station> stations,
-        Dictionary<string, List<int>> cityGroups, int maxTransfers, string trainType, bool allowCityHop, string obj)
+        Dictionary<string, List<int>> cityGroups, int maxTransfers, string trainType, bool allowCityHop, string obj, bool includeNonOnline)
     {
         var layer = new Dictionary<int, PlanState>();
         foreach (int idx in originSet)
-            layer[idx] = new PlanState { Score1 = 0, Score2 = 0, TotalPrice = 0, TotalTime = 0, Legs = new List<Leg>() };
+            layer[idx] = new PlanState { Score1 = 0, Score2 = 0, TotalPrice = 0, TotalTime = 0, ConvTime = 0, CityHops = 0, Legs = new List<Leg>() };
 
         var bestByHop = new Dictionary<int, Dictionary<string, object>>();
 
@@ -318,46 +343,61 @@ public class ChinaRailEngine
             {
                 int u = kv.Key;
                 var st0 = kv.Value;
-                List<int> expandNodes = (hop >= 2 && allowCityHop) ? NearbyCityStations(u, stations, cityGroups, MaxCityHopKm) : new List<int> { u };
+                List<int> expandNodes = (hop >= 2 && allowCityHop) ? NearbyCityStations(u, stations, cityGroups, MaxCityHopKm, includeNonOnline) : new List<int> { u };
 
                 foreach (int eu in expandNodes)
                 {
                     bool isCityHop = eu != u;
                     int stepPenalty = (hop >= 2) ? (isCityHop ? CityHopTransferPenaltyMin : SameStationTransferPenaltyMin) : 0;
+                    int nhops = st0.CityHops + (isCityHop ? 1 : 0);
                     var edges = routes[eu];
                     for (int i = 0; i < edges.Count; i++)
                     {
                         var r = edges[i];
                         int v = r.ToIdx;
                         if (originSet.Contains(v)) continue;
+                        if (!destSet.Contains(v) && !IsStationEnabled(stations[v], includeNonOnline)) continue;
                         bool visited = false;
                         for (int k = 0; k < st0.Legs.Count; k++)
                             if (st0.Legs[k].FromIdx == v || st0.Legs[k].ToIdx == v) { visited = true; break; }
                         if (visited) continue;
 
-                        var e = BestEdge(r, trainType, obj);
-                        if (e == null) continue;
-
-                        double np = Math.Round(st0.TotalPrice + e.Price, 1);
-                        int nt = st0.TotalTime + e.TimeMin;
-                        int npen = st0.PenaltyMin + stepPenalty;
-                        int effT = nt + npen;
-                        double s1 = obj == "time" ? effT : (obj == "balanced" ? np + 0.45 * effT : np);
-                        double s2 = obj == "time" ? np : effT;
-
-                        PlanState prev;
-                        if (!nextLayer.TryGetValue(v, out prev) || s1 < prev.Score1 || (Math.Abs(s1 - prev.Score1) < 1e-6 && s2 < prev.Score2))
+                        List<EdgeOpt> opts;
+                        if (obj == "price")
                         {
-                            var legs = new List<Leg>(st0.Legs.Count + 1);
-                            legs.AddRange(st0.Legs);
-                            legs.Add(new Leg
+                            var be = BestEdge(r, trainType, "price");
+                            if (be == null) continue;
+                            opts = new List<EdgeOpt>(1) { be };
+                        }
+                        else
+                        {
+                            opts = ExtractOpts(r, trainType);
+                            if (opts.Count == 0) continue;
+                        }
+
+                        foreach (var e in opts)
+                        {
+                            double np = Math.Round(st0.TotalPrice + e.Price, 1);
+                            int nt = st0.TotalTime + e.TimeMin;
+                            int npen = st0.PenaltyMin + stepPenalty;
+                            int nct = st0.ConvTime + (e.Bucket == "conv" ? e.TimeMin : 0);
+                            double s1 = EvalPlanScore(np, nt, hop - 1, nhops, nct, obj);
+                            double s2 = (obj == "time") ? np : nt;
+
+                            PlanState prev;
+                            if (!nextLayer.TryGetValue(v, out prev) || s1 < prev.Score1 || (Math.Abs(s1 - prev.Score1) < 1e-6 && s2 < prev.Score2))
                             {
-                                FromIdx = eu, ToIdx = v, From = stations[eu].Name, To = stations[v].Name,
-                                Bucket = e.Bucket, Label = e.Label, Price = e.Price, MaxPrice = e.MaxPrice, YwPrice = e.YwPrice,
-                                TimeMin = e.TimeMin, Km = e.Km, Fastest = e.Fastest, Calibrated = e.Calibrated,
-                                SameTrainVerified = e.SameTrainVerified, CityHop = isCityHop
-                            });
-                            nextLayer[v] = new PlanState { Score1 = s1, Score2 = s2, TotalPrice = np, TotalTime = nt, PenaltyMin = npen, Legs = legs };
+                                var legs = new List<Leg>(st0.Legs.Count + 1);
+                                legs.AddRange(st0.Legs);
+                                legs.Add(new Leg
+                                {
+                                    FromIdx = eu, ToIdx = v, From = stations[eu].Name, To = stations[v].Name,
+                                    Bucket = e.Bucket, Label = e.Label, Price = e.Price, MaxPrice = e.MaxPrice, YwPrice = e.YwPrice,
+                                    TimeMin = e.TimeMin, Km = e.Km, Fastest = e.Fastest, Calibrated = e.Calibrated,
+                                    SameTrainVerified = e.SameTrainVerified, CityHop = isCityHop
+                                });
+                                nextLayer[v] = new PlanState { Score1 = s1, Score2 = s2, TotalPrice = np, TotalTime = nt, PenaltyMin = npen, ConvTime = nct, CityHops = nhops, Legs = legs };
+                            }
                         }
                     }
                 }
@@ -395,6 +435,8 @@ public class ChinaRailEngine
                     { "effective_time_min", effT },
                     { "effective_time", FmtTime(effT) },
                     { "total_km", totalKm },
+                    { "conv_time_min", bestDest.ConvTime },
+                    { "city_hops", bestDest.CityHops },
                     { "same_train_verified", allVerified ? (bool?)true : null },
                     { "legs", legDicts }
                 };
@@ -405,7 +447,7 @@ public class ChinaRailEngine
         return bestByHop;
     }
 
-    public static string Execute(string baseDir, string mode, string fromLoc, string toLoc, double maxPrice, double maxHours, int maxTransfers, string trainType, bool allowCityHop, bool probeTransfer, bool saveMap, int top)
+    public static string Execute(string baseDir, string mode, string fromLoc, string toLoc, double maxPrice, double maxHours, int maxTransfers, string trainType, bool allowCityHop, bool includeNonOnline, bool probeTransfer, bool saveMap, int top)
     {
         var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         string dataDir = Path.Combine(baseDir, "data");
@@ -423,10 +465,13 @@ public class ChinaRailEngine
             string city = ToStr(a[3]);
             string name = ToStr(a[1]);
             if (string.IsNullOrEmpty(city)) city = name;
+            string code = ToStr(a[0]);
+            string pinyin = ToStr(a[2]).ToLowerInvariant();
             var st = new Station
             {
-                Idx = i, Code = ToStr(a[0]), Name = name, Pinyin = ToStr(a[2]).ToLowerInvariant(),
-                City = city, Prov = ToStr(a[4]), Lat = ToDbl(a[5]), Lng = ToDbl(a[6]), OutTotal = ToInt(a[7])
+                Idx = i, Code = code, Name = name, Pinyin = pinyin,
+                City = city, Prov = ToStr(a[4]), Lat = ToDbl(a[5]), Lng = ToDbl(a[6]), OutTotal = ToInt(a[7]),
+                NonOnline = string.IsNullOrWhiteSpace(pinyin) || ExtraNonOnlineCodes.Contains(code.ToUpperInvariant())
             };
             stations.Add(st);
             codeToIdx[st.Code.ToUpperInvariant()] = i;
@@ -461,8 +506,8 @@ public class ChinaRailEngine
 
         if (mode == "plan")
         {
-            var origin = ResolveEndpoint(fromLoc, stations, codeToIdx, nameToIdx, cityGroups);
-            var dest = ResolveEndpoint(toLoc, stations, codeToIdx, nameToIdx, cityGroups);
+            var origin = ResolveEndpoint(fromLoc, stations, codeToIdx, nameToIdx, cityGroups, includeNonOnline);
+            var dest = ResolveEndpoint(toLoc, stations, codeToIdx, nameToIdx, cityGroups, includeNonOnline);
             if (origin == null) return ser.Serialize(new Dictionary<string, object> { { "error", "未找到出发地: " + fromLoc } });
             if (dest == null) return ser.Serialize(new Dictionary<string, object> { { "error", "未找到目的地: " + toLoc } });
 
@@ -497,9 +542,9 @@ public class ChinaRailEngine
                 }
             }
 
-            var cheapHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "price");
-            var fastHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "time");
-            var balHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "balanced");
+            var cheapHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "price", includeNonOnline);
+            var fastHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "time", includeNonOnline);
+            var balHops = RunLayeredPlan(originSet, destSet, routes, stations, cityGroups, mt, trainType, allowCityHop, "balanced", includeNonOnline);
 
             var recommended = new List<object>();
             var seen = new HashSet<string>();
@@ -518,14 +563,14 @@ public class ChinaRailEngine
                 recommended.Add(copy);
             };
 
+            var allBal = balHops.Values.OrderBy(x => EvalPlanScore((double)x["total_price"], (int)x["total_time_min"], (int)x["transfers"], (int)x["city_hops"], (int)x["conv_time_min"], "balanced")).ToList();
+            if (allBal.Count > 0) addPlan("推荐路线", allBal[0]);
             if (cheapHops.ContainsKey(1)) addPlan("直达最便宜", cheapHops[1]);
             if (fastHops.ContainsKey(1)) addPlan("直达最快", fastHops[1]);
             var allCheap = cheapHops.Values.OrderBy(x => (double)x["total_price"]).ThenBy(x => (int)x["effective_time_min"]).ToList();
-            if (allCheap.Count > 0) addPlan("全网最便宜", allCheap[0]);
-            var allFast = fastHops.Values.OrderBy(x => (int)x["effective_time_min"]).ThenBy(x => (double)x["total_price"]).ToList();
-            if (allFast.Count > 0) addPlan("最快方案", allFast[0]);
-            var allBal = balHops.Values.OrderBy(x => (double)x["total_price"] + 0.45 * (int)x["effective_time_min"]).ToList();
-            if (allBal.Count > 0) addPlan("性价比均衡", allBal[0]);
+            if (allCheap.Count > 0) addPlan("价格最低", allCheap[0]);
+            var allFast = fastHops.Values.OrderBy(x => EvalPlanScore((double)x["total_price"], (int)x["total_time_min"], (int)x["transfers"], (int)x["city_hops"], (int)x["conv_time_min"], "time")).ToList();
+            if (allFast.Count > 0) addPlan("耗时最短", allFast[0]);
             foreach (int h in cheapHops.Keys.OrderBy(x => x))
             {
                 if (recommended.Count >= top) break;
@@ -551,7 +596,7 @@ public class ChinaRailEngine
         }
         else
         {
-            var origin = ResolveEndpoint(fromLoc, stations, codeToIdx, nameToIdx, cityGroups);
+            var origin = ResolveEndpoint(fromLoc, stations, codeToIdx, nameToIdx, cityGroups, includeNonOnline);
             if (origin == null) return ser.Serialize(new Dictionary<string, object> { { "error", "未找到出发地: " + fromLoc } });
 
             var originSet = new HashSet<int>(origin.Indices);
@@ -568,6 +613,7 @@ public class ChinaRailEngine
                 {
                     int toIdx = r.ToIdx;
                     if (originSet.Contains(toIdx)) continue;
+                    if (!IsStationEnabled(stations[toIdx], includeNonOnline)) continue;
                     if (IsSameOriginArea(origin, stations[toIdx])) continue;
                     var opts = ExtractOpts(r, trainType);
                     foreach (var o in opts)
@@ -656,7 +702,7 @@ public class ChinaRailEngine
                         if (cheapLayer.TryGetValue(u, out sc)) statesU.Add(sc);
                         if (fastLayer.TryGetValue(u, out sf) && sf != sc) statesU.Add(sf);
 
-                        List<int> expandNodes = (hop >= 2 && allowCityHop) ? NearbyCityStations(u, stations, cityGroups, MaxCityHopKm) : new List<int> { u };
+                        List<int> expandNodes = (hop >= 2 && allowCityHop) ? NearbyCityStations(u, stations, cityGroups, MaxCityHopKm, includeNonOnline) : new List<int> { u };
                         foreach (int eu in expandNodes)
                         {
                             bool isCityHop = eu != u;
@@ -665,6 +711,7 @@ public class ChinaRailEngine
                             {
                                 int v = r.ToIdx;
                                 if (originSet.Contains(v)) continue;
+                                if (!IsStationEnabled(stations[v], includeNonOnline)) continue;
                                 if (IsSameOriginArea(origin, stations[v])) continue;
                                 var eC = BestEdge(r, trainType, "price");
                                 if (eC == null) continue;
@@ -867,6 +914,7 @@ $json = [ChinaRailEngine]::Execute(
     $MaxTransfers,
     $TrainType,
     [bool]$AllowCityHop,
+    [bool]$IncludeNonOnline,
     (-not [bool]$NoProbeTransfer),
     [bool]$SaveMap,
     $Top

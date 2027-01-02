@@ -3,7 +3,7 @@
 scripts/live_rail.py — 12306 按需实时查票 & 多段换乘衔接验票工具
 - 100% 零第三方依赖（仅用 Python 3 标准库）
 - 只读引用同 Skill 下的 data/china-stations.js 车站电报码表
-- 内置防风控护栏：单线程串行、0.8s 礼貌间隔、会话缓存、遇限流/302 立刻停止不硬怼
+- 内置防风控护栏：单线程串行、1.0–1.8s 随机礼貌间隔、会话缓存、遇限流/302 立刻停止不硬怼
 - 支持两种模式：
   1. direct: 查询两站之间指定日期的 12306 实时车次、余票、起售时间与真实票价
   2. verify: 验证一条多段换乘路径（如 一面坡 长春 昆明 蒙自）的真实车次衔接、候车时长、余票与总价
@@ -14,6 +14,7 @@ import datetime
 import http.cookiejar
 import json
 import os
+import random
 import re
 import ssl
 import sys
@@ -196,7 +197,7 @@ def parse_yp_ex_str(fields):
 class Rail12306Client:
     """轻量 12306 免登录查票客户端（单线程串行、礼貌限速、遇风控立刻停止）。"""
 
-    def __init__(self, delay_sec: float = 0.8):
+    def __init__(self, delay_sec: float = 1.0, delay_max: float = 1.8):
         self.cj = http.cookiejar.CookieJar()
         ctx = ssl.create_default_context()
         self.opener = urllib.request.build_opener(
@@ -205,13 +206,15 @@ class Rail12306Client:
         )
         self.query_path = "leftTicket/queryG"
         self.initialized = False
-        self.delay_sec = max(0.5, delay_sec)
+        self.delay_sec = max(0.6, delay_sec)
+        self.delay_max = max(self.delay_sec, delay_max)
         self.last_req_ts = 0.0
         self.cache = {}
 
     def _throttle(self):
         now = time.time()
-        wait = self.delay_sec - (now - self.last_req_ts)
+        target = random.uniform(self.delay_sec, self.delay_max) if self.delay_max > self.delay_sec else self.delay_sec
+        wait = target - (now - self.last_req_ts)
         if wait > 0:
             time.sleep(wait)
         self.last_req_ts = time.time()

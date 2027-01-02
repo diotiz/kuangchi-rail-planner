@@ -26,6 +26,10 @@ This skill answers China railway **budget/time reachability** and **multi-transf
    - When the user clearly means a city (e.g., "去上海市玩", "上海出发"), pass the city name directly (`上海`) to aggregate all stations in that city.
    - If the user's phrasing is ambiguous (especially for large prefectures where city name = station name, e.g., 喀什/蒙自/赤峰), briefly ask whether they mean the exact station or the whole city.
 4. **Pure in-vehicle time disclosure**: Multi-transfer durations in this dataset are **pure in-vehicle riding time** (excluding station waiting time and cross-station transit). Always state this clearly when presenting transfer plans.
+5. **Same-train & floating-fare honesty**:
+   - Check `same_train_verified` and `unverified_combo` in script JSON. When `same_train_verified` is `null` on a multi-train HSR/EMU bucket (`cnt > 1`), `price` is the bucket's lowest reference fare (which may be an off-peak/early-morning or slower train) and `time_min` is the fastest riding time — **do not claim one single train satisfies both**.
+   - Whenever the user enforces both a budget cap AND a time cap and `unverified_combo` is `true`, explicitly label it as unverified or verify via `scripts/live_rail.py`.
+6. **Non-online stations**: Both scripts default to excluding the 331 non-online-ticketed rural/commuter stations (matching `web/index.html`). Only pass `--include-non-online` / `-IncludeNonOnline` if the user explicitly asks for non-online stations.
 
 ---
 
@@ -53,8 +57,9 @@ Key flags:
 - `--max-price` / `-MaxPrice`: RMB ceiling (`0` = no limit)
 - `--max-hours` / `-MaxHours`: duration ceiling in hours (`0` = no limit)
 - `--max-transfers` / `-MaxTransfers`: `0` (direct only, default; still auto-probes 1-transfer hidden gems) up to `10`
-- `--type` / `-TrainType`: `all` | `hsr` (G/T/K/C) | `emu` (D/S) | `conv` (Z/N/V/Y)
+- `--type` / `-TrainType`: `all` | `hsr_emu` (高铁动车 G/T/K/C/D/S) | `hsr` (G/T/K/C) | `emu` (D/S) | `conv` (Z/N/V/Y)
 - `--allow-city-hop` / `-AllowCityHop`: allow cross-station transfer within the same transfer city
+- `--include-non-online` / `-IncludeNonOnline`: include 331 non-online-ticketed stations (excluded by default)
 
 ### Mode B — Route Planning (`plan`: "从 A 到 B 有什么推荐路线 / 怎么坐最便宜？")
 
@@ -85,10 +90,10 @@ Structure the response for human scannability (never dump a raw 100-row list):
 ### Answering a `plan` Query
 Long-distance travelers care about trade-offs (price vs. time vs. hassle), not just one extreme route:
 1. **Comparison Table (`recommended_plans` + `direct_options`)**: Present a concise markdown table comparing the returned archetypes:
+   - **推荐路线** (balanced time, transfers, and cost — synced with web default)
    - **直达参考** (if direct trains exist: show hard-seat / hard-sleeper `yw_price` / HSR 2nd-class fare & duration)
-   - **全网最便宜** (show total price, savings vs. direct if applicable, transfers, and pure riding time)
-   - **最快方案** (typically 1-transfer HSR via major hub)
-   - **性价比均衡** (balanced time & cost)
+   - **价格最低** (show total price, savings vs. direct if applicable, transfers, and pure riding time)
+   - **耗时最短** (typically fastest HSR or 1-transfer HSR via major hub)
 2. **Leg-by-Leg Breakdown**: Expand the top 2–3 most useful plans segment by segment (`出发站 → 到达站 · 车类 · 区间参考价 · 耗时`, marking `同城换站` when `city_hop: true`).
 3. **Practical Disclaimer (No Unsolicited Map Links)**: Explicitly remind the user that transfer times are pure in-vehicle riding time (excluding waiting/city transit), and suggest checking live schedules/tickets on 12306 for the recommended hubs. **Do NOT attach map file links by default** unless the user asks for a visual map (see Step 3).
 
@@ -117,7 +122,7 @@ Whenever the user asks for a point-to-point route (`plan`, e.g., "从 A 到 B �
 - **Rate-limit fallback**: If 12306 returns a rate-limit error during a silent sanity check (and the user did not explicitly ask for live tickets), silently fall back to the offline result without alarming the user.
 
 ### 4B. Explicit On-Demand Live Ticket & Transfer Verification
-When the user explicitly asks to check **live 12306 tickets, exact train numbers, departure/arrival times, sale times, or actual transfer waiting times on specific date(s)**, invoke `scripts/live_rail.py` (Python 3, zero third-party dependencies, built-in 0.8s polite throttle):
+When the user explicitly asks to check **live 12306 tickets, exact train numbers, departure/arrival times, sale times, or actual transfer waiting times on specific date(s)**, invoke `scripts/live_rail.py` (Python 3, zero third-party dependencies, built-in `1.0–1.8s` randomized polite throttle):
 
 ### Direct Live Ticket Check (`direct`)
 ```bash
@@ -138,6 +143,9 @@ Key flags:
 - `--only-avail`: keep only combinations currently on sale with available tickets
 - `--city`: include same-city stations returned by 12306 (default off = exact station codes only)
 
-**Rate-limit safety**: Only run `live_rail.py` on the specific 1–2 candidate routes/dates the user asks about (typically 3–6 lightweight requests total). Never loop over dozens of routes or dates, and if 12306 returns a rate-limit error, stop immediately and inform the user.
+**Smart Top-2/3 Verification & Rate-limit safety**:
+- Never blindly verify only the #1 offline route and stop when its real-world schedule is awkward. When verifying multi-transfer routes on a specific date, check **up to 2 distinct candidate hubs** first (e.g., #1 推荐路线 + #2 价格最低/耗时最短 or alternative hub).
+- **Auto-fallback to #3**: If the top 2 verified routes suffer from **excessive wait (>3 hours)**, **awkward overnight departures (00:00–05:30)**, or **sold-out tickets**, verify the **#3 alternative candidate** as well (cap at 3 candidate routes / ~4–7 lightweight requests total), and rank the final recommendation by real door-to-door schedule quality and ticket availability.
+- Never loop over dozens of routes or dates, and if 12306 returns a rate-limit error, stop immediately and inform the user.
 
 - **12306 Fare Calibration & Pipeline**: See [data-pipeline.md](references/data-pipeline.md) for the 2026 train prefix system, special regional fare rules (HK West Kowloon, China-Laos Railway, Qiongzhou Strait ferry, Xinjiang Lanxin HSR, Guang-Zhu Intercity), and how to append new 12306 calibrations.
